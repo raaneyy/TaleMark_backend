@@ -1,6 +1,6 @@
 {{-- resources/views/admin/validasi-buku.blade.php
      Halaman Validasi & Kurasi Buku Manual Admin TaleMark
-     Tampilan frontend murni dengan data dummy lokal (backend dikerjakan terpisah)
+     Data diambil dari AdminBukuController (tabel `buku`)
 --}}
 @extends('layouts.admin')
 
@@ -344,56 +344,21 @@
 @section('content')
 
 {{-- =============================================
-     DATA DUMMY — array lokal pengajuan buku
+     DATA BUKU — dari AdminBukuController
      ============================================= --}}
 @php
-$bukuPengajuan = [
-    [
-        'id'          => 1,
-        'judul'       => 'Bumi',
-        'penulis'     => 'Tere Liye',
-        'kategori'    => 'Novel & Fiksi',
-        'penerbit'    => 'Gramedia Pustaka Utama',
-        'format'      => '440 H',
-        'sampul'      => 'images/books/bumi.jpeg',
-        'isbn'        => '978-602-03-0112-9',
-        'pengaju'     => 'Julian Mahesa (@julianm)',
-        'tanggal'     => '12 Nov 2024',
-        'status'      => 'menunggu',
-        'badge'       => 'MENUNGGU VERIFIKASI',
-        'is_approved' => false,
-    ],
-    [
-        'id'          => 2,
-        'judul'       => 'Bulan',
-        'penulis'     => 'Tere Liye',
-        'kategori'    => 'Novel & Fiksi',
-        'penerbit'    => 'Gramedia Pustaka Utama',
-        'format'      => '400 H',
-        'sampul'      => 'images/books/bulan.jpg',
-        'isbn'        => '978-602-03-1411-2',
-        'pengaju'     => 'Julian Mahesa (@julianm)',
-        'tanggal'     => '12 Nov 2024',
-        'status'      => 'menunggu',
-        'badge'       => 'MENUNGGU VERIFIKASI',
-        'is_approved' => false,
-    ],
-    [
-        'id'          => 3,
-        'judul'       => 'Matahari',
-        'penulis'     => 'Tere Liye',
-        'kategori'    => 'Novel & Fiksi',
-        'penerbit'    => 'Gramedia Pustaka Utama',
-        'format'      => '400 H',
-        'sampul'      => 'images/books/matahari.jpg',
-        'isbn'        => '978-602-03-3211-6',
-        'pengaju'     => 'Julian Mahesa (@julianm)',
-        'tanggal'     => '12 Nov 2024',
-        'status'      => 'menunggu',
-        'badge'       => 'MENUNGGU VERIFIKASI',
-        'is_approved' => false,
-    ],
-];
+    $counts = $counts ?? [
+        'semua' => 0,
+        'menunggu' => 0,
+        'disetujui' => 0,
+    ];
+    $kategoriList = $kategoriList ?? \App\Models\Buku::KATEGORI_LIST;
+    $formatList = $formatList ?? \App\Models\Buku::FORMAT_LIST;
+    $adaErrorTambahBuku = $errors->hasAny([
+        'sampul', 'judul', 'penulis', 'penerbit', 'isbn',
+        'kategori', 'format', 'halaman', 'tahun_terbit', 'sinopsis',
+    ]);
+    $bukuBaruId = session('buku_baru_id');
 @endphp
 
 {{-- =============================================
@@ -420,17 +385,17 @@ $bukuPengajuan = [
     <div class="tab-group" role="tablist" aria-label="Filter status pengajuan">
         <button type="button" class="tab-btn active" data-status="all" role="tab" aria-selected="true">
             <span>Semua</span>
-            <span class="tab-badge">48</span>
+            <span class="tab-badge">{{ $counts['semua'] }}</span>
         </button>
 
         <button type="button" class="tab-btn" data-status="menunggu" role="tab" aria-selected="false">
             <span>Menunggu Review</span>
-            <span class="tab-badge">18</span>
+            <span class="tab-badge">{{ $counts['menunggu'] }}</span>
         </button>
 
         <button type="button" class="tab-btn" data-status="disetujui" role="tab" aria-selected="false">
             <span>Disetujui</span>
-            <span class="tab-badge">24</span>
+            <span class="tab-badge">{{ $counts['disetujui'] }}</span>
         </button>
     </div>
 
@@ -460,14 +425,14 @@ $bukuPengajuan = [
 <div class="book-cards-list" id="bookCardsContainer">
 
     @foreach ($bukuPengajuan as $buku)
-        <article class="book-card"
+        <article class="book-card {{ $bukuBaruId == $buku['id'] ? 'tb-baru' : '' }}"
                  data-id="{{ $buku['id'] }}"
                  data-status="{{ $buku['status'] }}"
                  data-judul="{{ $buku['judul'] }}"
                  data-penulis="{{ $buku['penulis'] }}"
                  data-isbn="{{ $buku['isbn'] }}"
                  data-pengaju="{{ $buku['pengaju'] }}"
-                 data-sampul="{{ !empty($buku['sampul']) ? asset($buku['sampul']) : '' }}">
+                 data-sampul="{{ $buku['sampul_url'] ?? '' }}">
 
             {{-- Checkbox seleksi kartu di kiri atas --}}
             <div class="card-select-wrapper">
@@ -476,9 +441,9 @@ $bukuPengajuan = [
 
             {{-- Kotak sampul buku 120x165px --}}
             <div class="book-cover book-cover-{{ $buku['id'] }}">
-                @if (!empty($buku['sampul']))
+                @if (!empty($buku['sampul_url']))
                     {{-- Gambar sampul buku asli --}}
-                    <img src="{{ asset($buku['sampul']) }}" alt="Sampul {{ $buku['judul'] }}" class="book-cover-img">
+                    <img src="{{ $buku['sampul_url'] }}" alt="Sampul {{ $buku['judul'] }}" class="book-cover-img">
                 @else
                     {{-- Placeholder teks jika belum memiliki gambar --}}
                     <div class="cover-inner">
@@ -531,6 +496,16 @@ $bukuPengajuan = [
                                 </svg>
                                 Sudah ditambahkan ke katalog
                             </span>
+                        @elseif ($buku['is_rejected'])
+                            {{-- Status pengajuan buku yang telah ditolak --}}
+                            <span class="text-rejected">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                                Pengajuan ditolak
+                            </span>
                         @else
                             {{-- TODO: sambungkan ke route backend untuk tolak pengajuan --}}
                             <button type="button" class="btn-reject">
@@ -558,7 +533,7 @@ $bukuPengajuan = [
     @endforeach
 
     {{-- Pesan saat tidak ada buku yang cocok dengan filter --}}
-    <div id="emptyState" class="empty-state">
+    <div id="emptyState" class="empty-state" style="display: {{ $bukuPengajuan->isEmpty() ? 'block' : 'none' }}">
         <p class="empty-state-title">Tidak ada antrean buku</p>
         <p>Tidak ada entri pengajuan buku yang cocok dengan kriteria filter saat ini.</p>
     </div>
@@ -569,27 +544,62 @@ $bukuPengajuan = [
 {{-- =============================================
      PAGINASI
      ============================================= --}}
+@php
+    $isPaginator = $bukuPengajuan instanceof \Illuminate\Pagination\LengthAwarePaginator;
+    $totalItem = $isPaginator ? $bukuPengajuan->total() : count($bukuPengajuan);
+    $firstItem = $isPaginator ? ($bukuPengajuan->firstItem() ?? 0) : ($totalItem > 0 ? 1 : 0);
+    $lastItem = $isPaginator ? ($bukuPengajuan->lastItem() ?? 0) : $totalItem;
+@endphp
 <div class="curation-pagination">
-    <p class="pagination-text">Menampilkan 1-3 dari 18 pengajuan manual</p>
+    <p class="pagination-text">
+        @if ($totalItem > 0)
+            Menampilkan {{ $firstItem }}-{{ $lastItem }} dari {{ $totalItem }} buku
+        @else
+            Menampilkan 0 buku
+        @endif
+    </p>
 
-    <div class="pagination-buttons">
-        {{-- Tombol panah kiri --}}
-        <button type="button" class="page-btn" aria-label="Halaman sebelumnya" disabled>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-        </button>
+    @if ($isPaginator && $bukuPengajuan->lastPage() >= 1)
+        <div class="pagination-buttons">
+            {{-- Tombol panah kiri --}}
+            @if ($bukuPengajuan->onFirstPage())
+                <button type="button" class="page-btn" aria-label="Halaman sebelumnya" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+            @else
+                <a href="{{ $bukuPengajuan->previousPageUrl() }}" class="page-btn" aria-label="Halaman sebelumnya" style="text-decoration:none">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </a>
+            @endif
 
-        {{-- Tombol angka 1 aktif --}}
-        <button type="button" class="page-btn active" aria-label="Halaman 1" aria-current="page">1</button>
+            @foreach ($bukuPengajuan->getUrlRange(1, $bukuPengajuan->lastPage()) as $page => $url)
+                @if ($page === $bukuPengajuan->currentPage())
+                    <button type="button" class="page-btn active" aria-label="Halaman {{ $page }}" aria-current="page">{{ $page }}</button>
+                @else
+                    <a href="{{ $url }}" class="page-btn" aria-label="Halaman {{ $page }}" style="text-decoration:none">{{ $page }}</a>
+                @endif
+            @endforeach
 
-        {{-- Tombol panah kanan --}}
-        <button type="button" class="page-btn" aria-label="Halaman berikutnya">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-        </button>
-    </div>
+            {{-- Tombol panah kanan --}}
+            @if ($bukuPengajuan->hasMorePages())
+                <a href="{{ $bukuPengajuan->nextPageUrl() }}" class="page-btn" aria-label="Halaman berikutnya" style="text-decoration:none">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </a>
+            @else
+                <button type="button" class="page-btn" aria-label="Halaman berikutnya" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="9 18 15 12 9 6"></polyline>
+                    </svg>
+                </button>
+            @endif
+        </div>
+    @endif
 </div>
 
 @endsection
@@ -718,7 +728,7 @@ $bukuPengajuan = [
      POP-UP KURASI JUDUL BARU (TAMBAH BUKU MANUAL)
      Muncul saat tombol "Kurasi Judul Baru" ditekan
      ============================================= --}}
-<div class="tb-overlay" id="tambahBukuModal" hidden>
+<div class="tb-overlay" id="tambahBukuModal" {{ $adaErrorTambahBuku ? '' : 'hidden' }}>
     <div class="tb-backdrop" data-tutup-tambah></div>
 
     <div class="tb-dialog" role="dialog" aria-modal="true" aria-labelledby="tambahBukuTitle">
@@ -734,8 +744,7 @@ $bukuPengajuan = [
         <h2 class="tb-title" id="tambahBukuTitle">Tambah Buku Manual</h2>
         <p class="tb-desc">Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda <span>*</span> wajib diisi.</p>
 
-        {{-- TODO: ganti action ke route backend, misalnya {{ route('admin.buku.store') }} --}}
-        <form id="formTambahBuku" action="#" method="POST" enctype="multipart/form-data" novalidate>
+        <form id="formTambahBuku" action="{{ route('admin.buku.store') }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
 
             <div class="tb-grid">
@@ -752,78 +761,76 @@ $bukuPengajuan = [
                     </label>
                     <input type="file" id="tbSampul" name="sampul" accept="image/png,image/jpeg,image/webp" hidden>
                     <button type="button" class="tb-cover-remove" id="tbSampulHapus" hidden>Hapus sampul</button>
-                    <p class="tb-error" data-error="sampul"></p>
+                    <p class="tb-error" data-error="sampul">@error('sampul'){{ $message }}@enderror</p>
                 </div>
 
                 {{-- Kolom kanan: data buku --}}
                 <div class="tb-fields">
 
-                    <div class="tb-field" data-field="judul">
+                    <div class="tb-field {{ $errors->has('judul') ? 'tb-invalid' : '' }}" data-field="judul">
                         <label for="tbJudul" class="tb-label">Judul Buku <span>*</span></label>
-                        <input type="text" id="tbJudul" name="judul" class="tb-input" maxlength="200" placeholder="mis. Bumi Manusia">
-                        <p class="tb-error" data-error="judul"></p>
+                        <input type="text" id="tbJudul" name="judul" class="tb-input" maxlength="200" placeholder="mis. Bumi Manusia" value="{{ old('judul') }}">
+                        <p class="tb-error" data-error="judul">@error('judul'){{ $message }}@enderror</p>
                     </div>
 
                     <div class="tb-row">
-                        <div class="tb-field" data-field="penulis">
+                        <div class="tb-field {{ $errors->has('penulis') ? 'tb-invalid' : '' }}" data-field="penulis">
                             <label for="tbPenulis" class="tb-label">Penulis <span>*</span></label>
-                            <input type="text" id="tbPenulis" name="penulis" class="tb-input" maxlength="120" placeholder="mis. Pramoedya Ananta Toer">
-                            <p class="tb-error" data-error="penulis"></p>
+                            <input type="text" id="tbPenulis" name="penulis" class="tb-input" maxlength="120" placeholder="mis. Pramoedya Ananta Toer" value="{{ old('penulis') }}">
+                            <p class="tb-error" data-error="penulis">@error('penulis'){{ $message }}@enderror</p>
                         </div>
-                        <div class="tb-field" data-field="penerbit">
+                        <div class="tb-field {{ $errors->has('penerbit') ? 'tb-invalid' : '' }}" data-field="penerbit">
                             <label for="tbPenerbit" class="tb-label">Penerbit <span>*</span></label>
-                            <input type="text" id="tbPenerbit" name="penerbit" class="tb-input" maxlength="120" placeholder="mis. Lentera Dipantara">
-                            <p class="tb-error" data-error="penerbit"></p>
+                            <input type="text" id="tbPenerbit" name="penerbit" class="tb-input" maxlength="120" placeholder="mis. Lentera Dipantara" value="{{ old('penerbit') }}">
+                            <p class="tb-error" data-error="penerbit">@error('penerbit'){{ $message }}@enderror</p>
                         </div>
                     </div>
 
                     <div class="tb-row">
-                        <div class="tb-field" data-field="isbn">
+                        <div class="tb-field {{ $errors->has('isbn') ? 'tb-invalid' : '' }}" data-field="isbn">
                             <label for="tbIsbn" class="tb-label">ISBN-13 <span>*</span></label>
-                            <input type="text" id="tbIsbn" name="isbn" class="tb-input" inputmode="numeric" maxlength="17" placeholder="978-602-424-890-1">
-                            <p class="tb-error" data-error="isbn"></p>
+                            <input type="text" id="tbIsbn" name="isbn" class="tb-input" inputmode="numeric" maxlength="17" placeholder="978-602-424-890-1" value="{{ old('isbn') }}">
+                            <p class="tb-error" data-error="isbn">@error('isbn'){{ $message }}@enderror</p>
                         </div>
-                        <div class="tb-field" data-field="kategori">
+                        <div class="tb-field {{ $errors->has('kategori') ? 'tb-invalid' : '' }}" data-field="kategori">
                             <label for="tbKategori" class="tb-label">Kategori <span>*</span></label>
                             <select id="tbKategori" name="kategori" class="tb-select">
-                                <option value="" selected disabled>Pilih kategori…</option>
-                                <option>Sastra Klasik &amp; Kanon</option>
-                                <option>Fiksi Sastra</option>
-                                <option>Fiksi Filsafat &amp; Realisme</option>
-                                <option>Esai &amp; Kritik Sastra</option>
-                                <option>Catatan Esai &amp; Humaniora</option>
-                                <option>Antologi Puisi &amp; Sajak</option>
+                                <option value="" @selected(!old('kategori')) disabled>Pilih kategori…</option>
+                                @foreach ($kategoriList as $kat)
+                                    <option value="{{ $kat }}" @selected(old('kategori') === $kat)>{{ $kat }}</option>
+                                @endforeach
                             </select>
-                            <p class="tb-error" data-error="kategori"></p>
+                            <p class="tb-error" data-error="kategori">@error('kategori'){{ $message }}@enderror</p>
                         </div>
                     </div>
 
                     <div class="tb-row tb-row-3">
-                        <div class="tb-field" data-field="format">
+                        <div class="tb-field {{ $errors->has('format') ? 'tb-invalid' : '' }}" data-field="format">
                             <label for="tbFormat" class="tb-label">Format <span>*</span></label>
                             <select id="tbFormat" name="format" class="tb-select">
-                                <option value="Paperback" selected>Paperback</option>
-                                <option value="Hardcover">Hardcover</option>
-                                <option value="E-book">E-book</option>
+                                @foreach ($formatList as $fmt)
+                                    <option value="{{ $fmt }}" @selected(old('format', 'Paperback') === $fmt)>{{ $fmt }}</option>
+                                @endforeach
                             </select>
-                            <p class="tb-error" data-error="format"></p>
+                            <p class="tb-error" data-error="format">@error('format'){{ $message }}@enderror</p>
                         </div>
-                        <div class="tb-field" data-field="halaman">
+                        <div class="tb-field {{ $errors->has('halaman') ? 'tb-invalid' : '' }}" data-field="halaman">
                             <label for="tbHalaman" class="tb-label">Jumlah Halaman</label>
-                            <input type="number" id="tbHalaman" name="halaman" class="tb-input" min="1" max="10000" placeholder="mis. 340">
-                            <p class="tb-error" data-error="halaman"></p>
+                            <input type="number" id="tbHalaman" name="halaman" class="tb-input" min="1" max="10000" placeholder="mis. 340" value="{{ old('halaman') }}">
+                            <p class="tb-error" data-error="halaman">@error('halaman'){{ $message }}@enderror</p>
                         </div>
-                        <div class="tb-field" data-field="tahun">
+                        <div class="tb-field {{ $errors->has('tahun_terbit') ? 'tb-invalid' : '' }}" data-field="tahun">
                             <label for="tbTahun" class="tb-label">Tahun Terbit</label>
-                            <input type="number" id="tbTahun" name="tahun_terbit" class="tb-input" min="1000" placeholder="mis. 1980">
-                            <p class="tb-error" data-error="tahun"></p>
+                            <input type="number" id="tbTahun" name="tahun_terbit" class="tb-input" min="1000" placeholder="mis. 1980" value="{{ old('tahun_terbit') }}">
+                            <p class="tb-error" data-error="tahun">@error('tahun_terbit'){{ $message }}@enderror</p>
                         </div>
                     </div>
 
-                    <div class="tb-field" data-field="sinopsis">
+                    <div class="tb-field {{ $errors->has('sinopsis') ? 'tb-invalid' : '' }}" data-field="sinopsis">
                         <label for="tbSinopsis" class="tb-label">Sinopsis</label>
-                        <textarea id="tbSinopsis" name="sinopsis" class="tb-textarea" rows="3" maxlength="1000" placeholder="Ringkasan singkat isi buku (opsional)"></textarea>
-                        <p class="tb-hint"><span id="tbSinopsisHitung">0</span>/1000 karakter</p>
+                        <textarea id="tbSinopsis" name="sinopsis" class="tb-textarea" rows="3" maxlength="1000" placeholder="Ringkasan singkat isi buku (opsional)">{{ old('sinopsis') }}</textarea>
+                        <p class="tb-error" data-error="sinopsis">@error('sinopsis'){{ $message }}@enderror</p>
+                        <p class="tb-hint"><span id="tbSinopsisHitung">{{ mb_strlen(old('sinopsis', '')) }}</span>/1000 karakter</p>
                     </div>
 
                 </div>
@@ -831,7 +838,7 @@ $bukuPengajuan = [
 
             <div class="tb-actions">
                 <button type="button" class="tb-btn tb-btn-batal" data-tutup-tambah>Batal</button>
-                <button type="submit" class="tb-btn tb-btn-simpan">Simpan ke Katalog</button>
+                <button type="submit" class="tb-btn tb-btn-simpan" id="tbBtnSimpan">Simpan ke Katalog</button>
             </div>
         </form>
     </div>
@@ -859,8 +866,6 @@ $bukuPengajuan = [
         const sampulHapus   = document.getElementById('tbSampulHapus');
         const isiPreviewAwal = sampulPreview.innerHTML;
         let sampulUrl = null;
-
-        const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         /* ---------- Buka & tutup ---------- */
         function buka() {
@@ -966,74 +971,21 @@ $bukuPengajuan = [
             return !pertamaSalah;
         }
 
-        /* ---------- Simpan ---------- */
+        /* ---------- Simpan ke backend ---------- */
+        const btnSimpan = document.getElementById('tbBtnSimpan');
         form.addEventListener('submit', (e) => {
-            // TODO: saat backend siap, hapus preventDefault & biarkan form terkirim ke server
-            e.preventDefault();
-            if (!validasi()) return;
+            if (!validasi()) {
+                e.preventDefault();
+                return;
+            }
 
-            const data = {
-                judul:    document.getElementById('tbJudul').value.trim(),
-                penulis:  document.getElementById('tbPenulis').value.trim(),
-                penerbit: document.getElementById('tbPenerbit').value.trim(),
-                isbn:     document.getElementById('tbIsbn').value.trim(),
-                kategori: document.getElementById('tbKategori').value,
-                format:   document.getElementById('tbFormat').value,
-                halaman:  document.getElementById('tbHalaman').value.trim(),
-            };
-            const chip = data.format === 'Paperback' && data.halaman ? data.halaman + ' H' : data.format;
-            const tanggal = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-            const id = 'baru-' + Date.now();
-
-            const sampulHtml = sampulUrl
-                ? '<img src="' + sampulUrl + '" alt="Sampul ' + esc(data.judul) + '" class="book-cover-img">'
-                : '<div class="cover-inner"><span class="cover-mock-title">' + esc(data.judul) + '</span><span class="cover-mock-deco"></span></div>';
-
-            // Kartu baru dengan susunan yang sama seperti kartu pengajuan
-            const kartu = document.createElement('article');
-            kartu.className = 'book-card tb-baru';
-            kartu.dataset.id = id;
-            kartu.dataset.status = 'disetujui';
-            kartu.dataset.judul = data.judul;
-            kartu.dataset.penulis = data.penulis;
-            kartu.dataset.isbn = data.isbn;
-            kartu.dataset.pengaju = 'Admin';
-            kartu.dataset.sampul = sampulUrl || '';
-            kartu.innerHTML =
-                  '<div class="card-select-wrapper"><input type="checkbox" class="card-checkbox item-checkbox" value="' + id + '" aria-label="Pilih buku ' + esc(data.judul) + '"></div>'
-                + '<div class="book-cover">' + sampulHtml + '<span class="cover-chip">' + esc(chip) + '</span></div>'
-                + '<div class="book-content">'
-                +   '<div class="book-meta-top">'
-                +     '<span class="book-category">' + esc(data.kategori.toUpperCase()) + ' &bull; ' + esc(data.penerbit.toUpperCase()) + '</span>'
-                +     '<span class="status-pill">DITAMBAHKAN ADMIN</span>'
-                +   '</div>'
-                +   '<h2 class="book-title">' + esc(data.judul) + '</h2>'
-                +   '<p class="book-author">' + esc(data.penulis) + '</p>'
-                +   '<div class="book-info-box">'
-                +     '<div class="info-col"><span class="info-label">ISBN-13</span><span class="info-value info-isbn">' + esc(data.isbn) + '</span></div>'
-                +     '<div class="info-col"><span class="info-label">PENGAJU</span><span class="info-value">Admin (manual)</span></div>'
-                +     '<div class="info-col"><span class="info-label">TANGGAL PENGAJUAN</span><span class="info-value">' + esc(tanggal) + '</span></div>'
-                +   '</div>'
-                +   '<div class="book-actions"><div class="action-right">'
-                +     '<span class="text-approved"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Sudah ditambahkan ke katalog</span>'
-                +   '</div></div>'
-                + '</div>';
-
-            const daftar = document.getElementById('bookCardsContainer');
-            daftar.insertBefore(kartu, daftar.querySelector('.book-card') || daftar.firstChild);
-
-            // Sampul sekarang dipakai kartu, jangan dihapus dari memori
-            sampulUrl = null;
-            form.reset();
-            resetSampul();
-            document.getElementById('tbSinopsisHitung').textContent = '0';
-            tutup();
-
-            kartu.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            tampilkanToast('“' + data.judul + '” berhasil ditambahkan ke katalog.');
+            if (btnSimpan) {
+                btnSimpan.disabled = true;
+                btnSimpan.textContent = 'Menyimpan...';
+            }
         });
 
-        /* ---------- Notifikasi ---------- */
+        /* ---------- Notifikasi & state awal dari server ---------- */
         let timerToast = null;
         function tampilkanToast(pesan) {
             const t = document.getElementById('tbToast');
@@ -1042,6 +994,20 @@ $bukuPengajuan = [
             clearTimeout(timerToast);
             timerToast = setTimeout(() => t.classList.remove('tampil'), 3200);
         }
+
+        if (!modal.hidden) {
+            document.body.classList.add('tb-terbuka');
+            const firstInvalid = form.querySelector('.tb-invalid .tb-input, .tb-invalid .tb-select, .tb-invalid .tb-textarea');
+            if (firstInvalid) firstInvalid.focus();
+        }
+
+        @if (session('success'))
+            tampilkanToast(@json(session('success')));
+            const kartuBaru = document.querySelector('.book-card.tb-baru');
+            if (kartuBaru) {
+                kartuBaru.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        @endif
     });
     </script>
 @endsection

@@ -1,9 +1,11 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\AdminBukuController;
 use App\Http\Controllers\AdminProfilController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Middleware\CekAdmin;
+use Illuminate\Support\Facades\Route;
 
 // Halaman login admin (boleh dibuka tanpa login)
 Route::get('/admin/login', fn () => view('admin.login'))
@@ -17,13 +19,15 @@ Route::post('/admin/login', [AdminAuthController::class, 'login'])
 // Semua halaman admin: WAJIB LOGIN
 // (nama & foto admin otomatis tampil di topbar)
 // =============================================
-Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(function () {
+Route::middleware(CekAdmin::class)->prefix('admin')->group(function () {
 
     Route::get('/dashboard', fn () => view('admin.dashboard'))
         ->name('admin.dashboard');
 
-    Route::get('/validasi-buku', fn () => view('admin.validasi-buku'))
+    Route::get('/validasi-buku', [AdminBukuController::class, 'index'])
         ->name('admin.validasi-buku');
+    Route::post('/buku', [AdminBukuController::class, 'store'])
+        ->name('admin.buku.store');
 
     Route::get('/laporan-akun', fn () => view('admin.laporan-akun'))
         ->name('admin.laporan-akun');
@@ -38,8 +42,6 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
     // Logout
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
 });
-
-
 
 Route::middleware('guest')->group(function () {
     // Halaman isi email
