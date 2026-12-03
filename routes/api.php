@@ -1,9 +1,10 @@
-
 <?php
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\BookApiController;
+use App\Http\Controllers\Api\FavoriteApiController;
 
 Route::get('/hello', function () {
     return response()->json([
@@ -12,12 +13,16 @@ Route::get('/hello', function () {
     ]);
 });
 
-// Autentikasi pengguna
+//autentikasi pengguna
 Route::post('/register', [AuthApiController::class, 'register']);
 Route::post('/login', [AuthApiController::class, 'login']);
 Route::post('/login/google', [AuthApiController::class, 'loginWithGoogle']);
 
-// Endpoint yang membutuhkan token Sanctum
+//daftar buku & Filter buku (Genre, Negara, Tahun)
+Route::get('/books', [BookApiController::class, 'index']);
+Route::get('/books/filters', [BookApiController::class, 'filterOptions']);
+
+//endpoint yang membutuhkan token Sanctum
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthApiController::class, 'logout']);
     Route::get('/user', function (Request $request) {
@@ -26,4 +31,7 @@ Route::middleware('auth:sanctum')->group(function () {
             'user' => $request->user(),
         ]);
     });
+    //buku favorit pengguna
+    Route::get('/favorites', [FavoriteApiController::class, 'index']);
+    Route::post('/favorites/toggle', [FavoriteApiController::class, 'toggle']);
 });
