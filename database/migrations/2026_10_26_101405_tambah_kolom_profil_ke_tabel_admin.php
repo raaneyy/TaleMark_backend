@@ -12,6 +12,10 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (! Schema::hasTable('admin')) {
+            return;
+        }
+
         Schema::table('admin', function (Blueprint $table) {
             if (! Schema::hasColumn('admin', 'nama')) {
                 $table->string('nama', 100)->nullable();
