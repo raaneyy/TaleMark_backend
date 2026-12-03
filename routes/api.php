@@ -2,6 +2,7 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\ReviewApiController;
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BookApiController;
 use App\Http\Controllers\Api\FavoriteApiController;
@@ -21,6 +22,8 @@ Route::post('/login/google', [AuthApiController::class, 'loginWithGoogle']);
 //daftar buku & Filter buku (Genre, Negara, Tahun)
 Route::get('/books', [BookApiController::class, 'index']);
 Route::get('/books/filters', [BookApiController::class, 'filterOptions']);
+//ulasan & penilaian buku (melihat daftar ulasan)
+Route::get('/books/{idBuku}/reviews', [ReviewApiController::class, 'index']);
 
 //endpoint yang membutuhkan token Sanctum
 Route::middleware('auth:sanctum')->group(function () {
@@ -34,4 +37,7 @@ Route::middleware('auth:sanctum')->group(function () {
     //buku favorit pengguna
     Route::get('/favorites', [FavoriteApiController::class, 'index']);
     Route::post('/favorites/toggle', [FavoriteApiController::class, 'toggle']);
+    //simpan & hapus ulasan
+    Route::post('/books/{idBuku}/reviews', [ReviewApiController::class, 'store']);
+    Route::delete('/reviews/{idReview}', [ReviewApiController::class, 'destroy']);
 });
