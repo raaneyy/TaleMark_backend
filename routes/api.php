@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\ReadingStatisticController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\RecommendationController;
 
 Route::get('/user', function (Request $request) {
     return $request->user();
@@ -45,4 +46,5 @@ Route::middleware('auth:sanctum')->group(function () {
     // Pengelolaan status baca buku (library)
     Route::get('/library/summary', [LibraryController::class, 'summary']);
     Route::apiResource('library', LibraryController::class);
+    Route::get('/recommendations', [RecommendationController::class, 'index']);
 });
