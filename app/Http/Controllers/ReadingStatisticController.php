@@ -6,35 +6,24 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /**
  * Controller API untuk statistik membaca pengguna aplikasi TaleMark.
- * Menghitung ringkasan mingguan dan bulanan berdasarkan data dari tabel:
- * - `user_books` (status baca, progres halaman)
- * - `reading_streaks` (streak membaca, rekor, dan tanggal terakhir)
+ * Menghitung ringkasan mingguan, bulanan, total, dan streak berdasarkan tabel:
+ * - `statistik_user` (id_statistik_user, id_user, page_total, book_total, date)
+ * - `streak` (id_streak, id_user, longest_streak, current_streak, update_at)
+ * - `library` (id_library, id_user, id_buku, status_baca)
  */
 class ReadingStatisticController extends Controller
 {
-    private const TABEL_USER_BOOKS = 'user_books';
-    private const TABEL_READING_STREAKS = 'reading_streaks';
+    private const TABEL_LIBRARY = 'library';
+
+    private const TABEL_STREAK = 'streak';
+
+    private const TABEL_STATISTIK_USER = 'statistik_user';
 
     /**
-     * Daftar status yang dianggap buku telah selesai dibaca.
-     *
-     * @var array<int, string>
-     */
-    private const STATUS_SELESAI = ['completed', 'selesai', 'finished', 'read'];
-
-    /**
-     * Daftar status yang dianggap buku sedang dibaca.
-     *
-     * @var array<int, string>
-     */
-    private const STATUS_SEDANG_BACA = ['reading', 'sedang_dibaca', 'currently_reading'];
-
-    /**
-     * Mengambil statistik membaca pengguna (ringkasan mingguan, bulanan, dan streak).
+     * Mengambil statistik membaca pengguna (ringkasan mingguan, bulanan, total, dan streak).
      *
      * Endpoint: GET /api/reading-statistics
      * Hanya untuk pengguna yang sedang login (Sanctum Bearer Token).
@@ -50,225 +39,149 @@ class ReadingStatisticController extends Controller
             ], 401);
         }
 
-        $userId = $user->id;
+        $userId = (int) $user->id;
         $now = Carbon::now();
 
-        // 1. Ambil nama kolom dinamis sesuai struktur tabel aktual
-        $statusCol = $this->getStatusColumn();
-        $pageCol = $this->getPageColumn();
-        $finishedCol = $this->getFinishedDateColumn();
-
-        // 2. Ringkasan Mingguan (Senin s/d Minggu minggu berjalan)
-        $weeklySummary = $this->getWeeklySummary($userId, $now, $statusCol, $pageCol, $finishedCol);
-
-        // 3. Ringkasan Bulanan (Awal s/d Akhir bulan berjalan)
-        $monthlySummary = $this->getMonthlySummary($userId, $now, $statusCol, $pageCol, $finishedCol);
-
-        // 4. Data Streak Membaca (dari reading_streaks dan aktivitas minggu ini)
+        $weeklySummary = $this->getWeeklySummary($userId, $now);
+        $monthlySummary = $this->getMonthlySummary($userId, $now);
         $streakData = $this->getStreakData($userId, $now);
+        $allTimeSummary = $this->getAllTimeSummary($userId);
 
-        // 5. Ringkasan Keseluruhan / All-Time (untuk kelengkapan kartu profil & library)
-        $allTimeSummary = $this->getAllTimeSummary($userId, $statusCol, $pageCol);
-
-        // 6. Tanggapi dengan format JSON terstruktur yang siap dikonsumsi Flutter
         return response()->json([
             'success' => true,
             'message' => 'Statistik membaca berhasil diambil.',
-            'data'    => [
+            'data' => [
                 'user' => [
-                    'id'    => $user->id,
-                    'name'  => $user->name,
+                    'id' => $user->id,
+                    'name' => $user->name,
                     'email' => $user->email,
                 ],
-                'streak'   => $streakData,
-                'weekly'   => $weeklySummary,
-                'monthly'  => $monthlySummary,
+                'streak' => $streakData,
+                'weekly' => $weeklySummary,
+                'monthly' => $monthlySummary,
                 'all_time' => $allTimeSummary,
             ],
         ], 200);
     }
 
     /**
-     * Hitung ringkasan membaca mingguan (Senin s/d Minggu minggu ini).
+     * Hitung ringkasan membaca 7 hari terakhir dari tabel `statistik_user`.
      *
      * @return array{label: string, start_date: string, end_date: string, completed_books: int, total_pages_read: int, average_pages_per_day: float}
      */
-    private function getWeeklySummary(int $userId, Carbon $now, string $statusCol, string $pageCol, string $finishedCol): array
+    private function getWeeklySummary(int $userId, Carbon $now): array
     {
-        $startOfWeek = $now->copy()->startOfWeek(Carbon::MONDAY)->startOfDay();
-        $endOfWeek = $now->copy()->endOfWeek(Carbon::SUNDAY)->endOfDay();
+        $startDate = $now->copy()->subDays(6)->toDateString();
+        $endDate = $now->toDateString();
 
-        // Jumlah buku yang selesai pada minggu ini
-        $completedBooks = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->whereIn($statusCol, self::STATUS_SELESAI)
-            ->where(function ($query) use ($startOfWeek, $endOfWeek, $finishedCol) {
-                if ($finishedCol !== 'updated_at') {
-                    $query->whereBetween($finishedCol, [$startOfWeek, $endOfWeek])
-                        ->orWhere(function ($q) use ($startOfWeek, $endOfWeek, $finishedCol) {
-                            $q->whereNull($finishedCol)
-                                ->whereBetween('updated_at', [$startOfWeek, $endOfWeek]);
-                        });
-                } else {
-                    $query->whereBetween('updated_at', [$startOfWeek, $endOfWeek]);
-                }
-            })
-            ->count();
+        $summary = DB::table(self::TABEL_STATISTIK_USER)
+            ->where('id_user', $userId)
+            ->whereDate('date', '>=', $startDate)
+            ->whereDate('date', '<=', $endDate)
+            ->selectRaw('COALESCE(SUM(book_total), 0) as total_books, COALESCE(SUM(page_total), 0) as total_pages')
+            ->first();
 
-        // Total halaman yang dibaca pada minggu ini
-        $totalPagesRead = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->where(function ($query) use ($startOfWeek, $endOfWeek, $finishedCol) {
-                $query->whereBetween('updated_at', [$startOfWeek, $endOfWeek]);
-                if ($finishedCol !== 'updated_at') {
-                    $query->orWhereBetween($finishedCol, [$startOfWeek, $endOfWeek]);
-                }
-            })
-            ->sum($pageCol);
+        $completedBooks = (int) ($summary->total_books ?? 0);
+        $totalPagesRead = (int) ($summary->total_pages ?? 0);
 
         return [
-            'label'                 => 'Minggu Ini',
-            'start_date'            => $startOfWeek->toDateString(),
-            'end_date'              => $endOfWeek->toDateString(),
-            'completed_books'       => $completedBooks,
-            'total_pages_read'      => $totalPagesRead,
+            'label' => 'Minggu Ini',
+            'start_date' => $startDate,
+            'end_date' => $endDate,
+            'completed_books' => $completedBooks,
+            'total_pages_read' => $totalPagesRead,
             'average_pages_per_day' => round($totalPagesRead / 7, 1),
         ];
     }
 
     /**
-     * Hitung ringkasan membaca bulanan (Awal s/d Akhir bulan berjalan).
+     * Hitung ringkasan membaca bulan berjalan dari tabel `statistik_user`.
      *
      * @return array{label: string, month_name: string, start_date: string, end_date: string, completed_books: int, total_pages_read: int, average_pages_per_day: float}
      */
-    private function getMonthlySummary(int $userId, Carbon $now, string $statusCol, string $pageCol, string $finishedCol): array
+    private function getMonthlySummary(int $userId, Carbon $now): array
     {
-        $startOfMonth = $now->copy()->startOfMonth()->startOfDay();
-        $endOfMonth = $now->copy()->endOfMonth()->endOfDay();
+        $startOfMonth = $now->copy()->startOfMonth()->toDateString();
+        $endOfMonth = $now->copy()->endOfMonth()->toDateString();
 
-        // Jumlah buku yang selesai pada bulan ini
-        $completedBooks = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->whereIn($statusCol, self::STATUS_SELESAI)
-            ->where(function ($query) use ($startOfMonth, $endOfMonth, $finishedCol) {
-                if ($finishedCol !== 'updated_at') {
-                    $query->whereBetween($finishedCol, [$startOfMonth, $endOfMonth])
-                        ->orWhere(function ($q) use ($startOfMonth, $endOfMonth, $finishedCol) {
-                            $q->whereNull($finishedCol)
-                                ->whereBetween('updated_at', [$startOfMonth, $endOfMonth]);
-                        });
-                } else {
-                    $query->whereBetween('updated_at', [$startOfMonth, $endOfMonth]);
-                }
-            })
-            ->count();
+        $summary = DB::table(self::TABEL_STATISTIK_USER)
+            ->where('id_user', $userId)
+            ->whereDate('date', '>=', $startOfMonth)
+            ->whereDate('date', '<=', $endOfMonth)
+            ->selectRaw('COALESCE(SUM(book_total), 0) as total_books, COALESCE(SUM(page_total), 0) as total_pages')
+            ->first();
 
-        // Total halaman yang dibaca pada bulan ini
-        $totalPagesRead = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->where(function ($query) use ($startOfMonth, $endOfMonth, $finishedCol) {
-                $query->whereBetween('updated_at', [$startOfMonth, $endOfMonth]);
-                if ($finishedCol !== 'updated_at') {
-                    $query->orWhereBetween($finishedCol, [$startOfMonth, $endOfMonth]);
-                }
-            })
-            ->sum($pageCol);
-
+        $completedBooks = (int) ($summary->total_books ?? 0);
+        $totalPagesRead = (int) ($summary->total_pages ?? 0);
         $daysInMonth = $now->daysInMonth ?: 30;
 
         return [
-            'label'                 => 'Bulan Ini',
-            'month_name'            => $now->locale('id')->isoFormat('MMMM YYYY'),
-            'start_date'            => $startOfMonth->toDateString(),
-            'end_date'              => $endOfMonth->toDateString(),
-            'completed_books'       => $completedBooks,
-            'total_pages_read'      => $totalPagesRead,
+            'label' => 'Bulan Ini',
+            'month_name' => $now->locale('id')->isoFormat('MMMM YYYY'),
+            'start_date' => $startOfMonth,
+            'end_date' => $endOfMonth,
+            'completed_books' => $completedBooks,
+            'total_pages_read' => $totalPagesRead,
             'average_pages_per_day' => round($totalPagesRead / $daysInMonth, 1),
         ];
     }
 
     /**
-     * Mengambil informasi streak membaca dari tabel `reading_streaks`
-     * dan menyusun status aktif 7 hari (Senin - Minggu) untuk komponen visual TaleMark.
+     * Mengambil informasi streak membaca dari tabel `streak`
+     * dan aktivitas 7 hari terakhir dari `statistik_user` (page_total > 0).
      *
      * @return array{current_streak: int, longest_streak: int, last_read_date: ?string, days_this_week: array<int, array{day: string, day_name: string, date: string, full_date: string, active: bool}>}
      */
     private function getStreakData(int $userId, Carbon $now): array
     {
-        $streakRecord = null;
-        try {
-            if (Schema::hasTable(self::TABEL_READING_STREAKS)) {
-                $streakRecord = DB::table(self::TABEL_READING_STREAKS)
-                    ->where('user_id', $userId)
-                    ->latest('updated_at')
-                    ->first();
+        $streakRecord = DB::table(self::TABEL_STREAK)
+            ->where('id_user', $userId)
+            ->orderByDesc('update_at')
+            ->orderByDesc('id_streak')
+            ->first();
+
+        $currentStreak = (int) ($streakRecord->current_streak ?? 0);
+        $longestStreak = (int) ($streakRecord->longest_streak ?? 0);
+        $lastReadDate = isset($streakRecord->update_at)
+            ? Carbon::parse($streakRecord->update_at)->toDateString()
+            : null;
+
+        $startDate = $now->copy()->subDays(6)->toDateString();
+        $endDate = $now->toDateString();
+
+        $weeklyRows = DB::table(self::TABEL_STATISTIK_USER)
+            ->select('date', 'page_total')
+            ->where('id_user', $userId)
+            ->whereDate('date', '>=', $startDate)
+            ->whereDate('date', '<=', $endDate)
+            ->get();
+
+        $pagesByDate = [];
+        foreach ($weeklyRows as $row) {
+            if (! isset($row->date)) {
+                continue;
             }
-        } catch (\Throwable) {
-            // Abaikan pengecualian skema jika tabel belum dibuat di database
+
+            $dateKey = Carbon::parse($row->date)->toDateString();
+            $pagesByDate[$dateKey] = ($pagesByDate[$dateKey] ?? 0) + (int) $row->page_total;
         }
-
-        $currentStreak = 0;
-        $longestStreak = 0;
-        $lastReadDate = null;
-
-        if ($streakRecord) {
-            $currentStreak = (int) ($streakRecord->current_streak ?? $streakRecord->streak_count ?? 0);
-            $longestStreak = (int) ($streakRecord->longest_streak ?? $currentStreak);
-            $lastReadDate = isset($streakRecord->last_read_date)
-                ? Carbon::parse($streakRecord->last_read_date)->toDateString()
-                : null;
-        }
-
-        // Susun 7 hari minggu berjalan (Senin s/d Minggu)
-        // Format label hari: S (Senin), S (Selasa), R (Rabu), K (Kamis), J (Jumat), S (Sabtu), M (Minggu)
-        $startOfWeek = $now->copy()->startOfWeek(Carbon::MONDAY);
-        $todayDate = $now->toDateString();
-        $daysThisWeek = [];
 
         // Inisial satu huruf bahasa Indonesia untuk hari Senin-Minggu
         $initials = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+        $startDay = $now->copy()->subDays(6);
+        $daysThisWeek = [];
 
         for ($i = 0; $i < 7; $i++) {
-            $dayDate = $startOfWeek->copy()->addDays($i);
+            $dayDate = $startDay->copy()->addDays($i);
             $dayDateString = $dayDate->toDateString();
-
-            // Cek keaktifan membaca pada hari ini:
-            // 1. Tanggal berada dalam rentang streak aktif (sampai last_read_date)
-            // 2. Atau ada pembaruan aktivitas membaca di user_books pada hari tersebut
-            $isActive = false;
-
-            if ($lastReadDate && $currentStreak > 0) {
-                $lastRead = Carbon::parse($lastReadDate)->startOfDay();
-                $streakStart = $lastRead->copy()->subDays($currentStreak - 1);
-                $target = $dayDate->copy()->startOfDay();
-
-                if ($target->betweenIncluded($streakStart, $lastRead)) {
-                    $isActive = true;
-                }
-            }
-
-            // Jika belum aktif, cek apakah ada update buku pada tanggal ini
-            if (! $isActive && $dayDateString <= $todayDate) {
-                try {
-                    $hasActivity = DB::table(self::TABEL_USER_BOOKS)
-                        ->where('user_id', $userId)
-                        ->whereDate('updated_at', $dayDateString)
-                        ->exists();
-
-                    if ($hasActivity) {
-                        $isActive = true;
-                    }
-                } catch (\Throwable) {
-                    // Abaikan jika query gagal
-                }
-            }
+            $initialIndex = $dayDate->dayOfWeekIso - 1;
 
             $daysThisWeek[] = [
-                'day'       => $initials[$i],
-                'day_name'  => $dayDate->locale('id')->isoFormat('dddd'),
-                'date'      => $dayDate->format('j'),
+                'day' => $initials[$initialIndex],
+                'day_name' => $dayDate->locale('id')->isoFormat('dddd'),
+                'date' => $dayDate->format('j'),
                 'full_date' => $dayDateString,
-                'active'    => $isActive,
+                'active' => ($pagesByDate[$dayDateString] ?? 0) > 0,
             ];
         }
 
@@ -281,87 +194,34 @@ class ReadingStatisticController extends Controller
     }
 
     /**
-     * Hitung statistik kumulatif keseluruhan (all-time).
+     * Hitung statistik kumulatif keseluruhan dari `statistik_user` dan jumlah buku per `status_baca` dari `library`.
      *
-     * @return array{total_completed_books: int, total_pages_read: int, currently_reading_books: int}
+     * @return array{total_completed_books: int, total_pages_read: int, currently_reading_books: int, books_by_status: object}
      */
-    private function getAllTimeSummary(int $userId, string $statusCol, string $pageCol): array
+    private function getAllTimeSummary(int $userId): array
     {
-        $totalCompleted = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->whereIn($statusCol, self::STATUS_SELESAI)
-            ->count();
+        $totals = DB::table(self::TABEL_STATISTIK_USER)
+            ->where('id_user', $userId)
+            ->selectRaw('COALESCE(SUM(book_total), 0) as total_books, COALESCE(SUM(page_total), 0) as total_pages')
+            ->first();
 
-        $totalPages = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->sum($pageCol);
+        $totalCompleted = (int) ($totals->total_books ?? 0);
+        $totalPages = (int) ($totals->total_pages ?? 0);
 
-        $currentlyReading = (int) DB::table(self::TABEL_USER_BOOKS)
-            ->where('user_id', $userId)
-            ->whereIn($statusCol, self::STATUS_SEDANG_BACA)
-            ->count();
+        $booksByStatus = DB::table(self::TABEL_LIBRARY)
+            ->select('status_baca')
+            ->selectRaw('COUNT(*) as total')
+            ->where('id_user', $userId)
+            ->groupBy('status_baca')
+            ->pluck('total', 'status_baca')
+            ->map(fn (mixed $count): int => (int) $count)
+            ->all();
 
         return [
-            'total_completed_books'   => $totalCompleted,
-            'total_pages_read'        => $totalPages,
-            'currently_reading_books' => $currentlyReading,
+            'total_completed_books' => $totalCompleted,
+            'total_pages_read' => $totalPages,
+            'currently_reading_books' => 0,
+            'books_by_status' => (object) $booksByStatus,
         ];
-    }
-
-    /**
-     * Mendapatkan nama kolom status baca secara adaptif.
-     */
-    private function getStatusColumn(): string
-    {
-        try {
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'status_baca')) {
-                return 'status_baca';
-            }
-        } catch (\Throwable) {
-        }
-
-        return 'status';
-    }
-
-    /**
-     * Mendapatkan nama kolom progres halaman secara adaptif.
-     */
-    private function getPageColumn(): string
-    {
-        try {
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'progres_halaman')) {
-                return 'progres_halaman';
-            }
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'progress_page')) {
-                return 'progress_page';
-            }
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'pages_read')) {
-                return 'pages_read';
-            }
-        } catch (\Throwable) {
-        }
-
-        return 'current_page';
-    }
-
-    /**
-     * Mendapatkan nama kolom tanggal selesai secara adaptif.
-     */
-    private function getFinishedDateColumn(): string
-    {
-        try {
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'finished_at')) {
-                return 'finished_at';
-            }
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'completed_at')) {
-                return 'completed_at';
-            }
-            if (Schema::hasColumn(self::TABEL_USER_BOOKS, 'tanggal_selesai')) {
-                return 'tanggal_selesai';
-            }
-        } catch (\Throwable) {
-        }
-
-        return 'updated_at';
     }
 }
