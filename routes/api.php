@@ -1,8 +1,8 @@
 <?php
 
 use App\Http\Controllers\Api\AuthApiController;
-use App\Http\Controllers\Api\BookController;
-use App\Http\Controllers\Api\LibraryController;
+// use App\Http\Controllers\Api\BookController;
+///use App\Http\Controllers\Api\LibraryController;
 use App\Http\Controllers\ReadingStatisticController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -41,10 +41,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Katalog & penambahan buku manual
-    Route::apiResource('books', BookController::class);
+    // Route::apiResource('books', BookController::class);
 
     // Pengelolaan status baca buku (library)
-    Route::get('/library/summary', [LibraryController::class, 'summary']);
-    Route::apiResource('library', LibraryController::class);
+    // Route::get('/library/summary', [LibraryController::class, 'summary']);
+    // Route::apiResource('library', LibraryController::class);
     Route::get('/recommendations', [RecommendationController::class, 'index']);
 });
