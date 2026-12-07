@@ -66,6 +66,12 @@ class AuthApiController extends Controller
             ]);
         }
 
+        if ($user->status_akun !== 'aktif') {
+            throw ValidationException::withMessages([
+                'email' => ['Akun kamu sedang dinonaktifkan.'],
+            ]);
+        }
+
         $token = $user->createToken('talemark-mobile')->plainTextToken;
 
         return response()->json([
