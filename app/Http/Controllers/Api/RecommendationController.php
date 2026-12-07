@@ -11,7 +11,7 @@ class RecommendationController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $idUser = $request->user()->id_user;
+        $idUser = $request->user()->id;
         $limit = 10;
 
         $inLibrary = DB::table('library')->where('id_user', $idUser)->pluck('id_buku');
