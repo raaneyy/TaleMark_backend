@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
  * Controller API untuk statistik membaca pengguna aplikasi TaleMark.
  * Menghitung ringkasan mingguan, bulanan, total, dan streak berdasarkan tabel:
  * - `statistik_user` (id_statistik_user, id_user, page_total, book_total, date)
- * - `streak` (id_streak, id_user, longest_streak, current_streak, update_at)
- * - `library` (id_library, id_user, id_buku, status_baca)
+ * - `streak` (id_streak, id_user, longest_streak, current_streak, last_read_date, update_at)
+ * - `library` (id_library, id_user, id_buku, status_baca, current_page, finished_at, created_at, updated_at)
  */
 class ReadingStatisticController extends Controller
 {
@@ -142,9 +142,14 @@ class ReadingStatisticController extends Controller
 
         $currentStreak = (int) ($streakRecord->current_streak ?? 0);
         $longestStreak = (int) ($streakRecord->longest_streak ?? 0);
-        $lastReadDate = isset($streakRecord->update_at)
-            ? Carbon::parse($streakRecord->update_at)->toDateString()
+        $lastReadDate = isset($streakRecord->last_read_date)
+            ? Carbon::parse($streakRecord->last_read_date)->toDateString()
             : null;
+
+        // Streak hangus kalau terakhir baca sebelum kemarin
+        if ($lastReadDate === null || Carbon::parse($lastReadDate)->lt($now->copy()->subDay()->startOfDay())) {
+            $currentStreak = 0;
+        }
 
         $startDate = $now->copy()->subDays(6)->toDateString();
         $endDate = $now->toDateString();
@@ -220,7 +225,7 @@ class ReadingStatisticController extends Controller
         return [
             'total_completed_books' => $totalCompleted,
             'total_pages_read' => $totalPages,
-            'currently_reading_books' => 0,
+            'currently_reading_books' => (int) ($booksByStatus['sedang dibaca'] ?? 0),
             'books_by_status' => (object) $booksByStatus,
         ];
     }

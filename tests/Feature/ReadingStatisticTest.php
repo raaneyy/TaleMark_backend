@@ -35,6 +35,7 @@ class ReadingStatisticTest extends TestCase
             $table->unsignedBigInteger('id_user');
             $table->integer('longest_streak')->default(0);
             $table->integer('current_streak')->default(0);
+            $table->date('last_read_date')->nullable();
             $table->timestamp('update_at')->nullable();
         });
 
@@ -126,22 +127,24 @@ class ReadingStatisticTest extends TestCase
                 'id_user' => $user->id,
                 'current_streak' => 5,
                 'longest_streak' => 12,
+                'last_read_date' => '2026-12-04',
                 'update_at' => '2026-12-03 20:00:00',
             ],
             [
                 'id_user' => $otherUser->id,
                 'current_streak' => 99,
                 'longest_streak' => 99,
+                'last_read_date' => '2026-12-05',
                 'update_at' => '2026-12-05 20:00:00',
             ],
         ]);
 
         DB::table('library')->insert([
-            ['id_user' => $user->id, 'id_buku' => 1, 'status_baca' => 'sedang_dibaca'],
-            ['id_user' => $user->id, 'id_buku' => 2, 'status_baca' => 'sedang_dibaca'],
-            ['id_user' => $user->id, 'id_buku' => 3, 'status_baca' => 'selesai'],
-            ['id_user' => $user->id, 'id_buku' => 4, 'status_baca' => 'ingin_dibaca'],
-            ['id_user' => $otherUser->id, 'id_buku' => 5, 'status_baca' => 'selesai'],
+            ['id_user' => $user->id, 'id_buku' => 1, 'status_baca' => 'sedang dibaca'],
+            ['id_user' => $user->id, 'id_buku' => 2, 'status_baca' => 'sedang dibaca'],
+            ['id_user' => $user->id, 'id_buku' => 3, 'status_baca' => 'sudah'],
+            ['id_user' => $user->id, 'id_buku' => 4, 'status_baca' => 'belum'],
+            ['id_user' => $otherUser->id, 'id_buku' => 5, 'status_baca' => 'sudah'],
         ]);
 
         $response = $this->getJson('/api/reading-statistics');
@@ -174,16 +177,16 @@ class ReadingStatisticTest extends TestCase
                     'streak' => [
                         'current_streak' => 5,
                         'longest_streak' => 12,
-                        'last_read_date' => '2026-12-03',
+                        'last_read_date' => '2026-12-04',
                     ],
                     'all_time' => [
                         'total_completed_books' => 5,
                         'total_pages_read' => 370,
-                        'currently_reading_books' => 0,
+                        'currently_reading_books' => 2,
                         'books_by_status' => [
-                            'sedang_dibaca' => 2,
-                            'selesai' => 1,
-                            'ingin_dibaca' => 1,
+                            'sedang dibaca' => 2,
+                            'sudah' => 1,
+                            'belum' => 1,
                         ],
                     ],
                 ],
