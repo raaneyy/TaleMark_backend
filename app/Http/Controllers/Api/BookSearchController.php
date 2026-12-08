@@ -16,13 +16,20 @@ class BookSearchController extends Controller
     public function __invoke(Request $request, OpenLibraryService $openLibrary): JsonResponse
     {
         $validated = $request->validate([
-            'q' => ['required', 'string', 'min:1', 'max:255'],
+            'q' => ['required_without_all:search,isbn', 'string', 'min:1', 'max:255'],
+            'search' => ['sometimes', 'required_without_all:q,isbn', 'string', 'min:1', 'max:255'],
+            'isbn' => ['sometimes', 'required_without_all:q,search', 'regex:/^(?:\d{9}[\dXx]|(?:978|979)\d{10})$/'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
         ], [
-            'q.required' => 'Kata kunci pencarian wajib diisi.',
+            'q.required_without_all' => 'Kata kunci pencarian wajib diisi.',
             'q.string' => 'Kata kunci pencarian harus berupa teks.',
             'q.max' => 'Kata kunci pencarian maksimal 255 karakter.',
+            'search.required_without_all' => 'Kata kunci pencarian wajib diisi.',
+            'search.string' => 'Kata kunci pencarian harus berupa teks.',
+            'search.max' => 'Kata kunci pencarian maksimal 255 karakter.',
+            'isbn.required_without_all' => 'ISBN wajib diisi jika kata kunci pencarian tidak tersedia.',
+            'isbn.regex' => 'Format barcode harus berupa ISBN-10 atau ISBN-13.',
             'page.integer' => 'Halaman harus berupa angka.',
             'page.min' => 'Halaman minimal 1.',
             'per_page.integer' => 'Jumlah hasil per halaman harus berupa angka.',
@@ -32,7 +39,7 @@ class BookSearchController extends Controller
 
         try {
             $results = $openLibrary->search(
-                $validated['q'],
+                $validated['q'] ?? $validated['search'] ?? $validated['isbn'],
                 (int) ($validated['page'] ?? 1),
                 (int) ($validated['per_page'] ?? 20),
             );

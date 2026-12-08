@@ -23,6 +23,7 @@ class FavoriteApiController extends Controller
             if ($appUser->status_akun !== 'aktif') {
                 return null;
             }
+
             return (int) $appUser->id_user;
         }
 
@@ -34,8 +35,7 @@ class FavoriteApiController extends Controller
         ]);
     }
 
-
-    //Mengambil daftar buku favorit milik pengguna yang sedang login
+    // Mengambil daftar buku favorit milik pengguna yang sedang login
     public function index(Request $request)
     {
         $idUser = $this->resolveAppUserId($request->user());
@@ -67,10 +67,12 @@ class FavoriteApiController extends Controller
                 ->where('id_buku', $item->id_buku)
                 ->avg('rating');
 
-            $isbnClean = $item->isbn ? preg_replace('/[^0-9Xx]/', '', $item->isbn) : null;
-            $coverUrl = $isbnClean
-                ? "https://covers.openlibrary.org/b/isbn/{$isbnClean}-M.jpg?default=false"
-                : null;
+            $isbnClean = preg_replace('/[^0-9Xx]/', '', (string) $item->isbn);
+            $coverUrl = $item->cover_url ?: ($item->cover ?: (
+                $isbnClean !== ''
+                    ? "https://covers.openlibrary.org/b/isbn/{$isbnClean}-M.jpg?default=false"
+                    : null
+            ));
 
             $hasil[] = [
                 'id_favorit' => (int) $item->id_favorit,
@@ -96,7 +98,7 @@ class FavoriteApiController extends Controller
         ]);
     }
 
-    //Menambah atau menghapus buku dari daftar favorit (toggle)
+    // Menambah atau menghapus buku dari daftar favorit (toggle)
     public function toggle(Request $request)
     {
         $validated = $request->validate([

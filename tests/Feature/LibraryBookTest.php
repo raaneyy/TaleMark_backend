@@ -89,13 +89,15 @@ class LibraryBookTest extends TestCase
             ->assertJsonPath('data.genre', 'Fantasy, Adventure')
             ->assertJsonPath('data.progress', 0.25)
             ->assertJsonPath('data.quotes.0.text', 'A saved quote.')
-            ->assertJsonPath('data.is_favorite', true);
+            ->assertJsonPath('data.is_favorite', true)
+            ->assertJsonPath('data.cover_url', 'https://covers.openlibrary.org/b/id/123-M.jpg');
 
         $this->assertDatabaseHas('library_books', [
             'user_id' => $user->id,
             'open_library_key' => '/works/OL123W',
             'title' => 'The Hobbit',
             'current_page' => 25,
+            'cover_url' => 'https://covers.openlibrary.org/b/id/123-M.jpg',
         ]);
     }
 

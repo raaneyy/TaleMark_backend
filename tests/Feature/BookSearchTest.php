@@ -68,6 +68,73 @@ class BookSearchTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_search_accepts_the_search_query_parameter(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'openlibrary.org/search.json*' => Http::response([
+                'numFound' => 1,
+                'docs' => [
+                    ['title' => 'The Hobbit'],
+                ],
+            ]),
+        ]);
+
+        $response = $this->getJson('/api/books/search?search=The+Hobbit');
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.0.title', 'The Hobbit');
+
+        Http::assertSent(function (Request $request): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $parameters);
+
+            return ($parameters['q'] ?? null) === 'The Hobbit';
+        });
+    }
+
+    public function test_search_accepts_an_isbn_from_a_scanned_barcode(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake([
+            'openlibrary.org/search.json*' => Http::response([
+                'numFound' => 1,
+                'docs' => [
+                    [
+                        'title' => 'The Hobbit',
+                        'isbn' => ['9780345339683'],
+                    ],
+                ],
+            ]),
+        ]);
+
+        $response = $this->getJson('/api/books/search?isbn=9780345339683');
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.0.title', 'The Hobbit')
+            ->assertJsonPath('data.0.isbn.0', '9780345339683');
+
+        Http::assertSent(function (Request $request): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $parameters);
+
+            return ($parameters['q'] ?? null) === '9780345339683';
+        });
+    }
+
+    public function test_search_rejects_an_invalid_scanned_barcode(): void
+    {
+        Http::preventStrayRequests();
+
+        $response = $this->getJson('/api/books/search?isbn=1234567890123');
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['isbn'])
+            ->assertJsonPath('errors.isbn.0', 'Format barcode harus berupa ISBN-10 atau ISBN-13.');
+
+        Http::assertNothingSent();
+    }
+
     public function test_search_returns_bad_gateway_when_open_library_fails(): void
     {
         Http::preventStrayRequests();

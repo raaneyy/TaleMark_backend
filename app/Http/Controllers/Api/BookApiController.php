@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -11,68 +12,109 @@ class BookApiController extends Controller
     /**
      * F009: Mengambil daftar buku & memfilter berdasarkan genre, negara, dan tahun
      */
-    public function index(Request $request)
+    public function index(Request $request): JsonResponse
     {
-        // 1. Ambil hanya buku dengan status_validasi = 'valid'
         $query = DB::table('buku')
             ->where('status_validasi', 'valid');
 
-        // 2. Filter berdasarkan GENRE
-        if ($request->filled('genre') && $request->genre !== 'All') {
-            $query->where('genre', 'LIKE', '%' . $request->genre . '%');
+        if ($request->filled('genre') && $request->query('genre') !== 'All') {
+            $query->where('genre', 'like', '%'.$request->query('genre').'%');
         }
 
-        // 3. Filter berdasarkan NEGARA (country)
-        if ($request->filled('country') && $request->country !== 'All') {
-            $query->where('country', $request->country);
+        if ($request->filled('country') && $request->query('country') !== 'All') {
+            $query->where('country', $request->query('country'));
         }
 
-        // 4. Filter berdasarkan TAHUN TERBIT (dari kolom release_date)
-        if ($request->filled('year') && $request->year !== 'All') {
-            $query->whereYear('release_date', $request->year);
+        if ($request->filled('year') && $request->query('year') !== 'All') {
+            $query->whereYear('release_date', $request->query('year'));
         }
 
-        // 5. Pencarian kata kunci pada book_name atau author
         if ($request->filled('search')) {
-            $keyword = $request->search;
-            $query->where(function ($q) use ($keyword) {
-                $q->where('book_name', 'LIKE', '%' . $keyword . '%')
-                  ->orWhere('author', 'LIKE', '%' . $keyword . '%');
+            $keyword = $request->query('search');
+            $query->where(function ($query) use ($keyword) {
+                $query->where('book_name', 'like', '%'.$keyword.'%')
+                    ->orWhere('author', 'like', '%'.$keyword.'%');
             });
         }
 
-        $books = $query->orderBy('id_buku', 'desc')->get();
-
-        // Sesuaikan kunci JSON dengan nama kolom asli tabel 'buku'
-        $hasil = [];
-        foreach ($books as $item) {
-            $avgRating = DB::table('review')
-                ->where('id_buku', $item->id_buku)
+        $books = $query->orderByDesc('id_buku')->get();
+        $data = $books->map(function (object $book): array {
+            $isbn = preg_replace('/[^0-9Xx]/', '', (string) $book->isbn);
+            $coverUrl = $book->cover_url ?: ($book->cover ?: (
+                $isbn !== '' ? "https://covers.openlibrary.org/b/isbn/{$isbn}-M.jpg?default=false" : null
+            ));
+            $averageRating = DB::table('review')
+                ->where('id_buku', $book->id_buku)
                 ->avg('rating');
 
-            $hasil[] = [
-                'id_buku' => $item->id_buku,
-                'book_name' => $item->book_name,
-                'author' => $item->author ?? 'Penulis Tidak Diketahui',
-                'genre' => $item->genre ?? '-',
-                'country' => $item->country ?? '-',
-                'release_date' => $item->release_date,
-                'tahun' => $item->release_date ? date('Y', strtotime($item->release_date)) : '-',
-                'synopsis' => $item->synopsis ?? '',
-                'page' => $item->page ?? 0,
-                'isbn' => $item->isbn,
-                'cover_url' => !empty($item->isbn)
-                    ? 'https://covers.openlibrary.org/b/isbn/' . preg_replace('/[^0-9Xx]/', '', $item->isbn) . '-M.jpg?default=false'
-                    : null,
-                'rating' => $avgRating ? round((float) $avgRating, 1) : 0.0,
+            return [
+                'id_buku' => $book->id_buku,
+                'book_name' => $book->book_name,
+                'author' => $book->author ?? 'Penulis Tidak Diketahui',
+                'genre' => $book->genre ?? '-',
+                'country' => $book->country ?? '-',
+                'release_date' => $book->release_date,
+                'tahun' => $book->release_date ? date('Y', strtotime($book->release_date)) : '-',
+                'synopsis' => $book->synopsis ?? '',
+                'page' => $book->page ?? 0,
+                'isbn' => $book->isbn,
+                'cover_url' => $coverUrl,
+                'rating' => $averageRating !== null ? round((float) $averageRating, 1) : 0.0,
             ];
-        }
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Daftar buku berhasil dimuat',
-            'total' => count($hasil),
-            'data' => $hasil,
+            'total' => $data->count(),
+            'data' => $data,
+        ]);
+    }
+
+    public function searchOpenLibrary(Request $request)
+    {
+        $keyword = $request->query('search');
+
+        if (! $keyword) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kata kunci wajib diisi',
+            ], 422);
+        }
+
+        $response = Http::get(
+            'https://openlibrary.org/search.json',
+            [
+                'q' => $keyword,
+                'limit' => 20,
+            ]
+        );
+
+        if ($response->failed()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengambil data Open Library',
+            ], 502);
+        }
+
+        $books = collect($response->json()['docs'] ?? [])
+            ->map(function ($book) {
+                return [
+                    'book_name' => $book['title'] ?? null,
+                    'author' => $book['author_name'][0] ?? null,
+                    'isbn' => $book['isbn'][0] ?? null,
+                    'release_year' => $book['first_publish_year'] ?? null,
+                    'cover_url' => isset($book['cover_i'])
+                        ? 'https://covers.openlibrary.org/b/id/'
+                            .$book['cover_i'].'-M.jpg'
+                        : null,
+                ];
+            });
+
+        return response()->json([
+            'success' => true,
+            'total' => $books->count(),
+            'data' => $books,
         ]);
     }
 
