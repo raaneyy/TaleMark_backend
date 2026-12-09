@@ -11,18 +11,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('quotes', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedInteger('user_id')->nullable();
-            $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
-            $table->string('book_title');
-            $table->string('author');
-            $table->string('label')->default('CATATAN');
-            $table->text('text');
-            $table->string('cover_asset')->nullable();
-            $table->boolean('is_favorite')->default(false);
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('quotes')) {
+            Schema::create('quotes', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+                $table->string('book_title');
+                $table->string('author');
+                $table->string('label')->default('CATATAN');
+                $table->text('text');
+                $table->string('cover_asset')->nullable();
+                $table->boolean('is_favorite')->default(false);
+                $table->timestamps();
+            });
+        }
     }
 
     /**

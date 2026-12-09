@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Controller untuk resources/views/admin/dashboard.blade.php
@@ -15,8 +16,10 @@ class AdminDashboardController extends Controller
 {
     // ===== SESUAIKAN DENGAN DATABASE KAMU =====
     private const TABEL_PENGGUNA = 'users';      // nama tabel pengguna/pembaca
-    private const TABEL_BUKU     = 'buku';       // nama tabel buku
-    private const KOLOM_TANGGAL  = 'created_at'; // kolom tanggal daftar/dibuat
+
+    private const TABEL_BUKU = 'buku';       // nama tabel buku
+
+    private const KOLOM_TANGGAL = 'created_at'; // kolom tanggal daftar/dibuat
 
     /**
      * Definisi "pengguna aktif".
@@ -25,7 +28,7 @@ class AdminDashboardController extends Controller
      */
     private function queryPenggunaAktif()
     {
-        return DB::table(self::TABEL_PENGGUNA)->where('is_active', 1);
+        return DB::table(self::TABEL_PENGGUNA)->where('status_akun', 'aktif');
     }
 
     private function queryBuku()
@@ -35,9 +38,13 @@ class AdminDashboardController extends Controller
 
     public function index()
     {
+        $kolomTanggalBuku = Schema::hasColumn(self::TABEL_BUKU, self::KOLOM_TANGGAL)
+            ? self::KOLOM_TANGGAL
+            : 'release_date';
+
         $statistik = [
-            'pengguna' => $this->rekap(fn () => $this->queryPenggunaAktif()),
-            'buku'     => $this->rekap(fn () => $this->queryBuku()),
+            'pengguna' => $this->rekap(fn () => $this->queryPenggunaAktif(), self::KOLOM_TANGGAL),
+            'buku' => $this->rekap(fn () => $this->queryBuku(), $kolomTanggalBuku),
         ];
 
         return view('admin.dashboard', compact('statistik'));
@@ -48,7 +55,7 @@ class AdminDashboardController extends Controller
      * Titik yang belum terjadi (tanggal di masa depan) diisi null
      * supaya garis berhenti di hari ini.
      */
-    private function rekap(callable $query): array
+    private function rekap(callable $query, string $kolomTanggal): array
     {
         $sekarang = Carbon::now();
 
@@ -66,13 +73,13 @@ class AdminDashboardController extends Controller
 
         // --- Bulan ini: per 7 hari (Minggu 1, Minggu 2, ...) ---
         $bulan = [];
-        $awalBulan  = $sekarang->copy()->startOfMonth();
+        $awalBulan = $sekarang->copy()->startOfMonth();
         $akhirBulan = $sekarang->copy()->endOfMonth();
         $ke = 1;
         for ($mulai = $awalBulan->copy(); $mulai->lte($akhirBulan); $mulai->addDays(7)) {
             $akhir = $mulai->copy()->addDays(6)->endOfDay();
             $bulan[] = [
-                'label' => 'Minggu ' . $ke++,
+                'label' => 'Minggu '.$ke++,
                 'mulai' => $mulai->copy(),
                 'akhir' => $akhir->gt($akhirBulan) ? $akhirBulan->copy() : $akhir,
             ];
@@ -90,30 +97,31 @@ class AdminDashboardController extends Controller
         }
 
         return [
-            'minggu' => $this->hitung($query, $minggu, $sekarang),
-            'bulan'  => $this->hitung($query, $bulan, $sekarang),
-            'tahun'  => $this->hitung($query, $tahun, $sekarang),
+            'minggu' => $this->hitung($query, $minggu, $sekarang, $kolomTanggal),
+            'bulan' => $this->hitung($query, $bulan, $sekarang, $kolomTanggal),
+            'tahun' => $this->hitung($query, $tahun, $sekarang, $kolomTanggal),
         ];
     }
 
     /**
      * Hitung total data sampai akhir tiap titik.
      */
-    private function hitung(callable $query, array $titik, Carbon $sekarang): array
+    private function hitung(callable $query, array $titik, Carbon $sekarang, string $kolomTanggal): array
     {
         $labels = [];
-        $data   = [];
+        $data = [];
 
         foreach ($titik as $t) {
             $labels[] = $t['label'];
 
             if ($t['mulai']->gt($sekarang)) {
                 $data[] = null; // belum terjadi
+
                 continue;
             }
 
-            $batas  = $t['akhir']->gt($sekarang) ? $sekarang : $t['akhir'];
-            $data[] = $query()->where(self::KOLOM_TANGGAL, '<=', $batas)->count();
+            $batas = $t['akhir']->gt($sekarang) ? $sekarang : $t['akhir'];
+            $data[] = $query()->where($kolomTanggal, '<=', $batas)->count();
         }
 
         return compact('labels', 'data');

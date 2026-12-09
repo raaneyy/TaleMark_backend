@@ -14,13 +14,12 @@ class BookScanApiTest extends TestCase
     {
         Book::create([
             'isbn' => '9786020324784',
-            'title' => 'Hujan',
+            'book_name' => 'Hujan',
             'author' => 'Tere Liye',
-            'publisher' => 'GRAMEDIA PUSTAKA UTAMA',
-            'year' => 2016,
-            'pages' => 320,
-            'rating' => 4.6,
-            'reviews' => '52k ulasan',
+            'release_date' => '2016-01-01',
+            'page' => 320,
+            'cover' => 'assets/images/hujan.jpeg',
+            'status_validasi' => 'valid',
         ]);
 
         $response = $this->getJson('/api/books/scan/9786020324784');
@@ -31,15 +30,19 @@ class BookScanApiTest extends TestCase
                 'source' => 'local_database',
                 'data' => [
                     'isbn' => '9786020324784',
+                    'book_name' => 'Hujan',
                     'title' => 'Hujan',
                     'author' => 'Tere Liye',
+                    'cover' => 'assets/images/hujan.jpeg',
+                    'cover_url' => 'assets/images/hujan.jpeg',
+                    'pages' => 320,
+                    'year' => 2016,
                 ],
             ]);
     }
 
     public function test_can_scan_book_with_fallback_when_external_api_has_no_match(): void
     {
-        // ISBN acak yang tidak ada di DB lokal
         $response = $this->getJson('/api/books/scan/9999999999999');
 
         $response->assertStatus(200)
@@ -57,11 +60,11 @@ class BookScanApiTest extends TestCase
             'isbn' => '9789792219463',
             'title' => 'Laskar Pelangi',
             'author' => 'Andrea Hirata',
-            'publisher' => 'BENTANG PUSTAKA',
             'year' => 2005,
             'pages' => 529,
-            'rating' => 4.7,
-            'reviews' => '89k ulasan',
+            'cover_url' => 'https://example.com/laskar.jpg',
+            'genre' => 'Fiksi',
+            'country' => 'Indonesia',
         ];
 
         $response = $this->postJson('/api/books/scan/save', $payload);
@@ -72,13 +75,17 @@ class BookScanApiTest extends TestCase
                 'message' => 'Buku berhasil disimpan ke rak bacaan.',
                 'data' => [
                     'isbn' => '9789792219463',
+                    'book_name' => 'Laskar Pelangi',
                     'title' => 'Laskar Pelangi',
+                    'cover' => 'https://example.com/laskar.jpg',
+                    'cover_url' => 'https://example.com/laskar.jpg',
                 ],
             ]);
 
-        $this->assertDatabaseHas('books', [
+        $this->assertDatabaseHas('buku', [
             'isbn' => '9789792219463',
-            'title' => 'Laskar Pelangi',
+            'book_name' => 'Laskar Pelangi',
+            'cover' => 'https://example.com/laskar.jpg',
         ]);
     }
 
@@ -86,13 +93,13 @@ class BookScanApiTest extends TestCase
     {
         Book::create([
             'isbn' => '9789799731234',
-            'title' => 'Bumi Manusia',
+            'book_name' => 'Bumi Manusia',
             'author' => 'Pramoedya Ananta Toer',
         ]);
 
         Book::create([
             'isbn' => '9780143105244',
-            'title' => 'The Metamorphosis',
+            'book_name' => 'The Metamorphosis',
             'author' => 'Franz Kafka',
         ]);
 
@@ -100,6 +107,7 @@ class BookScanApiTest extends TestCase
 
         $response->assertStatus(200)
             ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.book_name', 'Bumi Manusia')
             ->assertJsonPath('data.0.title', 'Bumi Manusia');
     }
 
@@ -107,17 +115,18 @@ class BookScanApiTest extends TestCase
     {
         $book = Book::create([
             'isbn' => '9780679720201',
-            'title' => 'The Stranger',
+            'book_name' => 'The Stranger',
             'author' => 'Albert Camus',
         ]);
 
-        $response = $this->getJson("/api/books/{$book->id}");
+        $response = $this->getJson("/api/books/{$book->id_buku}");
 
         $response->assertStatus(200)
             ->assertJson([
                 'success' => true,
                 'data' => [
-                    'id' => $book->id,
+                    'id_buku' => $book->id_buku,
+                    'book_name' => 'The Stranger',
                     'title' => 'The Stranger',
                 ],
             ]);

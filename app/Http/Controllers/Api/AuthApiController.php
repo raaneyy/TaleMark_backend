@@ -16,11 +16,15 @@ class AuthApiController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'username' => 'nullable|string|min:3|max:50|regex:/^[A-Za-z0-9_.]+$/|unique:users,username',
             'email' => 'required|email|max:255|unique:users,email',
             'password' => 'required|string|min:8',
         ], [
             'name.required' => 'Nama wajib diisi.',
             'name.max' => 'Nama maksimal 255 karakter.',
+            'username.min' => 'Username minimal 3 karakter.',
+            'username.regex' => 'Username hanya boleh berisi huruf, angka, titik, dan garis bawah.',
+            'username.unique' => 'Username ini sudah digunakan.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
             'email.unique' => 'Email ini sudah terdaftar. Silakan gunakan email lain atau masuk.',
@@ -30,8 +34,12 @@ class AuthApiController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
+            'username' => isset($validated['username'])
+                ? Str::lower($validated['username'])
+                : User::generateUniqueUsername($validated['name']),
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
+            'status_akun' => 'aktif',
         ]);
 
         $token = $user->createToken('talemark-mobile')->plainTextToken;
@@ -57,10 +65,17 @@ class AuthApiController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if (!$user || !Hash::check($validated['password'], $user->password)) {
+        if (! $user || ! Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Email atau kata sandi tidak cocok.'],
             ]);
+        }
+
+        if ($user->status_akun && $user->status_akun !== 'aktif') {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun Anda sedang nonaktif atau diblokir.',
+            ], 403);
         }
 
         $token = $user->createToken('talemark-mobile')->plainTextToken;
@@ -122,13 +137,26 @@ class AuthApiController extends Controller
         // Cari pengguna berdasarkan email atau buat akun baru
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
+        if (! $user) {
             $user = User::create([
                 'name' => $name,
+                'username' => User::generateUniqueUsername($name),
                 'email' => $email,
                 'password' => Hash::make(Str::random(24)),
+                'status_akun' => 'aktif',
                 'email_verified_at' => now(),
             ]);
+        } else {
+            if ($user->status_akun && $user->status_akun !== 'aktif') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Akun Anda sedang nonaktif atau diblokir.',
+                ], 403);
+            }
+
+            if (! $user->username) {
+                $user->update(['username' => User::generateUniqueUsername($user->name)]);
+            }
         }
 
         $token = $user->createToken('talemark-mobile')->plainTextToken;

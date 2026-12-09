@@ -11,17 +11,18 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('reading_sessions', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedInteger('user_id')->nullable();
-            $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
-            $table->string('book_title');
-            $table->string('author')->nullable();
-            $table->integer('duration_seconds')->default(0);
-            $table->integer('pages_read')->default(0);
-            $table->date('session_date')->useCurrent();
-            $table->timestamps();
-        });
+        if (! Schema::hasTable('reading_sessions')) {
+            Schema::create('reading_sessions', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+                $table->string('book_title');
+                $table->string('author')->nullable();
+                $table->integer('duration_seconds')->default(0);
+                $table->integer('pages_read')->default(0);
+                $table->date('session_date')->useCurrent();
+                $table->timestamps();
+            });
+        }
     }
 
     /**

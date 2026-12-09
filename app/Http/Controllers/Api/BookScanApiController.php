@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Http;
 class BookScanApiController extends Controller
 {
     /**
-     * Tampilkan katalog buku yang tersedia / pernah discan.
+     * Tampilkan katalog buku yang tersedia / pernah discan dari tabel `buku`.
      */
     public function index(Request $request): JsonResponse
     {
@@ -19,16 +19,21 @@ class BookScanApiController extends Controller
 
         if ($request->filled('q')) {
             $search = $request->input('q');
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%")
+            $query->where(function ($q) use ($search): void {
+                $q->where('book_name', 'like', "%{$search}%")
                     ->orWhere('author', 'like', "%{$search}%")
-                    ->orWhere('publisher', 'like', "%{$search}%")
+                    ->orWhere('genre', 'like', "%{$search}%")
+                    ->orWhere('country', 'like', "%{$search}%")
                     ->orWhere('isbn', 'like', "%{$search}%");
             });
         }
 
+        if ($request->filled('status_validasi')) {
+            $query->where('status_validasi', $request->input('status_validasi'));
+        }
+
         $limit = min(50, max(1, (int) $request->input('limit', 20)));
-        $books = $query->latest('id')->paginate($limit);
+        $books = $query->latest('id_buku')->paginate($limit);
 
         return response()->json([
             'success' => true,
@@ -42,13 +47,13 @@ class BookScanApiController extends Controller
     }
 
     /**
-     * Cari buku berdasarkan ISBN (Database lokal -> Google Books API -> Open Library API -> Fallback).
+     * Cari buku berdasarkan ISBN (Tabel lokal `buku` -> Google Books API -> Open Library API -> Fallback).
      */
     public function scan(Request $request, string $isbn): JsonResponse
     {
         $cleanCode = preg_replace('/[^0-9X]/i', '', $isbn);
 
-        // 1. Cek di database lokal Laravel
+        // 1. Cek di tabel lokal `buku`
         $book = Book::where('isbn', $cleanCode)
             ->orWhere('isbn', $isbn)
             ->first();
@@ -60,6 +65,8 @@ class BookScanApiController extends Controller
                 'data' => $book,
             ]);
         }
+
+        $userId = auth('sanctum')->user()?->id;
 
         // 2. Coba cari di Google Books API
         try {
@@ -74,17 +81,12 @@ class BookScanApiController extends Controller
 
                     $title = $info['title'] ?? "Buku ISBN {$isbn}";
                     $authors = isset($info['authors']) ? implode(', ', $info['authors']) : 'Penulis Buku';
-                    $publisher = isset($info['publisher']) ? strtoupper($info['publisher']) : 'PENERBIT';
                     $pages = $info['pageCount'] ?? 200;
                     $year = now()->year;
 
                     if (! empty($info['publishedDate']) && preg_match('/\b(19\d\d|20\d\d)\b/', $info['publishedDate'], $matches)) {
                         $year = (int) $matches[0];
                     }
-
-                    $rating = isset($info['averageRating']) ? (float) $info['averageRating'] : 4.5;
-                    $ratingsCount = $info['ratingsCount'] ?? null;
-                    $reviews = $ratingsCount ? "{$ratingsCount} ulasan" : 'Google Books Verified';
 
                     $coverUrl = $info['imageLinks']['thumbnail']
                         ?? $info['imageLinks']['smallThumbnail']
@@ -97,14 +99,15 @@ class BookScanApiController extends Controller
                     $newBook = Book::updateOrCreate(
                         ['isbn' => $cleanCode],
                         [
-                            'title' => $title,
-                            'author' => $authors,
-                            'publisher' => $publisher,
-                            'year' => $year,
-                            'pages' => $pages,
-                            'rating' => $rating,
-                            'reviews' => $reviews,
-                            'cover_url' => $coverUrl,
+                            'id_user' => $userId,
+                            'book_name' => $title,
+                            'author' => mb_strimwidth($authors, 0, 150, ''),
+                            'cover' => $coverUrl,
+                            'synopsis' => $info['description'] ?? null,
+                            'release_date' => sprintf('%04d-01-01', $year),
+                            'page' => $pages,
+                            'genre' => isset($info['categories'][0]) ? mb_strimwidth($info['categories'][0], 0, 100, '') : null,
+                            'status_validasi' => 'valid',
                         ]
                     );
 
@@ -134,7 +137,6 @@ class BookScanApiController extends Controller
                 if (isset($data[$key])) {
                     $b = $data[$key];
                     $author = isset($b['authors'][0]['name']) ? $b['authors'][0]['name'] : 'Penulis Buku';
-                    $publisher = isset($b['publishers'][0]['name']) ? strtoupper($b['publishers'][0]['name']) : 'PENERBIT';
                     $pages = $b['number_of_pages'] ?? 200;
                     $year = now()->year;
 
@@ -147,14 +149,13 @@ class BookScanApiController extends Controller
                     $newBook = Book::updateOrCreate(
                         ['isbn' => $cleanCode],
                         [
-                            'title' => $b['title'] ?? "Buku ISBN {$isbn}",
-                            'author' => $author,
-                            'publisher' => $publisher,
-                            'year' => $year,
-                            'pages' => $pages,
-                            'rating' => 4.5,
-                            'reviews' => 'OpenLibrary Verified',
-                            'cover_url' => $coverUrl,
+                            'id_user' => $userId,
+                            'book_name' => $b['title'] ?? "Buku ISBN {$isbn}",
+                            'author' => mb_strimwidth($author, 0, 150, ''),
+                            'cover' => $coverUrl,
+                            'release_date' => sprintf('%04d-01-01', $year),
+                            'page' => $pages,
+                            'status_validasi' => 'valid',
                         ]
                     );
 
@@ -172,14 +173,19 @@ class BookScanApiController extends Controller
         // 4. Fallback jika buku belum terdata secara online
         $fallbackBook = [
             'isbn' => $cleanCode ?: $isbn,
+            'book_name' => "Buku ISBN {$isbn}",
             'title' => "Buku ISBN {$isbn}",
             'author' => 'Penulis Buku',
             'publisher' => 'PUSTAKA UMUM',
             'year' => (int) now()->year,
+            'release_date' => now()->format('Y-01-01'),
+            'page' => 200,
             'pages' => 200,
             'rating' => 4.5,
             'reviews' => 'Barcode Terdeteksi',
+            'cover' => null,
             'cover_url' => null,
+            'status_validasi' => 'menunggu',
         ];
 
         return response()->json([
@@ -190,11 +196,11 @@ class BookScanApiController extends Controller
     }
 
     /**
-     * Tampilkan detail satu buku berdasarkan ID atau ISBN.
+     * Tampilkan detail satu buku berdasarkan `id_buku` atau `isbn`.
      */
     public function show(Request $request, int|string $id): JsonResponse
     {
-        $book = Book::where('id', $id)
+        $book = Book::where('id_buku', $id)
             ->orWhere('isbn', $id)
             ->firstOrFail();
 
@@ -205,26 +211,49 @@ class BookScanApiController extends Controller
     }
 
     /**
-     * Simpan atau perbarui buku hasil scan ke katalog.
+     * Simpan atau perbarui buku hasil scan ke tabel `buku`.
      */
     public function save(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'isbn' => 'required|string|max:50',
-            'title' => 'required|string|max:255',
-            'author' => 'required|string|max:255',
-            'publisher' => 'nullable|string|max:255',
+            'isbn' => 'required|string|max:20',
+            'book_name' => 'required_without:title|nullable|string|max:255',
+            'title' => 'required_without:book_name|nullable|string|max:255',
+            'author' => 'required|string|max:150',
+            'cover' => 'nullable|string|max:255',
+            'cover_url' => 'nullable|string|max:255',
+            'synopsis' => 'nullable|string',
+            'release_date' => 'nullable|date',
             'year' => 'nullable|integer',
-            'pages' => 'nullable|integer',
-            'rating' => 'nullable|numeric',
-            'reviews' => 'nullable|string|max:255',
-            'cover_url' => 'nullable|string',
+            'page' => 'nullable|integer|min:1',
+            'pages' => 'nullable|integer|min:1',
+            'country' => 'nullable|string|max:100',
+            'genre' => 'nullable|string|max:100',
+            'status_validasi' => 'nullable|in:menunggu,valid,ditolak',
         ]);
 
         $cleanCode = preg_replace('/[^0-9X]/i', '', $validated['isbn']) ?: $validated['isbn'];
-        $validated['isbn'] = $cleanCode;
+        $cleanCode = mb_substr($cleanCode, 0, 20);
 
-        $book = Book::updateOrCreate(['isbn' => $cleanCode], $validated);
+        $releaseDate = $validated['release_date'] ?? null;
+        if (! $releaseDate && ! empty($validated['year'])) {
+            $releaseDate = sprintf('%04d-01-01', (int) $validated['year']);
+        }
+
+        $attributes = [
+            'id_user' => auth('sanctum')->user()?->id,
+            'book_name' => $validated['book_name'] ?? $validated['title'],
+            'author' => $validated['author'],
+            'cover' => $validated['cover'] ?? $validated['cover_url'] ?? null,
+            'synopsis' => $validated['synopsis'] ?? null,
+            'release_date' => $releaseDate,
+            'page' => $validated['page'] ?? $validated['pages'] ?? null,
+            'country' => $validated['country'] ?? null,
+            'genre' => $validated['genre'] ?? null,
+            'status_validasi' => $validated['status_validasi'] ?? 'menunggu',
+        ];
+
+        $book = Book::updateOrCreate(['isbn' => $cleanCode], $attributes);
 
         return response()->json([
             'success' => true,
