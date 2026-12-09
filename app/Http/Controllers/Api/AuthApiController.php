@@ -3,33 +3,26 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Http\Requests\ChangePasswordRequest;
 use App\Models\User;
-use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthApiController extends Controller
 {
-    /**
-     * Mendaftarkan akun pengguna baru dan mengembalikan token Sanctum.
-     */
-    public function register(Request $request): JsonResponse
+    public function register(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:100', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8'],
+            'name' => 'required|string|max:255',
+            'email' => 'required|email|max:255|unique:users,email',
+            'password' => 'required|string|min:8',
         ], [
             'name.required' => 'Nama wajib diisi.',
-            'name.max' => 'Nama maksimal 100 karakter.',
+            'name.max' => 'Nama maksimal 255 karakter.',
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
-            'email.max' => 'Email maksimal 100 karakter.',
             'email.unique' => 'Email ini sudah terdaftar. Silakan gunakan email lain atau masuk.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
@@ -38,7 +31,7 @@ class AuthApiController extends Controller
         $user = User::create([
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => $validated['password'],
+            'password' => Hash::make($validated['password']),
         ]);
 
         $token = $user->createToken('talemark-mobile')->plainTextToken;
@@ -51,14 +44,11 @@ class AuthApiController extends Controller
         ], 201);
     }
 
-    /**
-     * Melakukan autentikasi pengguna menggunakan email dan kata sandi.
-     */
-    public function login(Request $request): JsonResponse
+    public function login(Request $request)
     {
         $validated = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
+            'email' => 'required|email',
+            'password' => 'required|string',
         ], [
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
@@ -67,7 +57,7 @@ class AuthApiController extends Controller
 
         $user = User::where('email', $validated['email'])->first();
 
-        if (! $user || ! Hash::check($validated['password'], $user->password)) {
+        if (!$user || !Hash::check($validated['password'], $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['Email atau kata sandi tidak cocok.'],
             ]);
@@ -83,10 +73,7 @@ class AuthApiController extends Controller
         ]);
     }
 
-    /**
-     * Melakukan autentikasi atau registrasi pengguna melalui akun Google.
-     */
-    public function loginWithGoogle(Request $request): JsonResponse
+    public function loginWithGoogle(Request $request)
     {
         $idToken = $request->input('id_token');
         $accessToken = $request->input('access_token');
@@ -105,7 +92,7 @@ class AuthApiController extends Controller
                     $email = $googleData['email'] ?? $email;
                     $name = $googleData['name'] ?? $name;
                 }
-            } catch (\Exception) {
+            } catch (\Exception $e) {
                 // Lewati verifikasi eksternal jika koneksi bermasalah
             }
         } elseif ($accessToken) {
@@ -118,7 +105,7 @@ class AuthApiController extends Controller
                     $email = $googleData['email'] ?? $email;
                     $name = $googleData['name'] ?? $name;
                 }
-            } catch (\Exception) {
+            } catch (\Exception $e) {
                 // Lewati verifikasi eksternal jika koneksi bermasalah
             }
         }
@@ -130,15 +117,17 @@ class AuthApiController extends Controller
             ], 422);
         }
 
-        $name = Str::limit($name ?: explode('@', $email)[0], 100, '');
+        $name = $name ?: explode('@', $email)[0];
 
+        // Cari pengguna berdasarkan email atau buat akun baru
         $user = User::where('email', $email)->first();
 
-        if (! $user) {
+        if (!$user) {
             $user = User::create([
                 'name' => $name,
                 'email' => $email,
-                'password' => Str::random(32),
+                'password' => Hash::make(Str::random(24)),
+                'email_verified_at' => now(),
             ]);
         }
 
@@ -152,50 +141,13 @@ class AuthApiController extends Controller
         ]);
     }
 
-    /**
-     * Menghapus token akses Sanctum yang sedang aktif.
-     */
-    public function logout(Request $request): JsonResponse
+    public function logout(Request $request)
     {
-        $currentToken = $request->user()?->currentAccessToken();
-
-        if ($currentToken instanceof PersonalAccessToken) {
-            $currentToken->delete();
-        }
+        $request->user()->currentAccessToken()->delete();
 
         return response()->json([
             'success' => true,
             'message' => 'Logout berhasil',
-        ]);
-    }
-
-    /**
-     * Mengubah kata sandi pengguna terautentikasi dan mencabut token perangkat lain.
-     */
-    public function changePassword(ChangePasswordRequest $request): JsonResponse
-    {
-        $user = $request->user();
-        $validated = $request->validated();
-
-        if (! Hash::check($validated['kata_sandi_lama'], $user->password)) {
-            throw ValidationException::withMessages([
-                'kata_sandi_lama' => ['Kata sandi saat ini tidak sesuai.'],
-            ]);
-        }
-
-        $user->update([
-            'password' => $validated['kata_sandi_baru'],
-        ]);
-
-        // Cabut semua token lain agar perangkat lain wajib masuk ulang
-        $currentToken = $user->currentAccessToken();
-        if ($currentToken instanceof PersonalAccessToken) {
-            $user->tokens()->where('id', '!=', $currentToken->id)->delete();
-        }
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Kata sandi berhasil diubah.',
         ]);
     }
 }
