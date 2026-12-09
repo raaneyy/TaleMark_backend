@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminAuthController;
+use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProfilController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\LibraryController; 
@@ -22,7 +23,7 @@ Route::post('/admin/login', [AdminAuthController::class, 'login'])
 // =============================================
 Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(function () {
 
-    Route::get('/dashboard', fn () => view('admin.dashboard'))
+    Route::get('/dashboard', [AdminDashboardController::class, 'index'])
         ->name('admin.dashboard');
 
     Route::get('/validasi-buku', fn () => view('admin.validasi-buku'))
@@ -41,6 +42,7 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
     // Logout
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
 });
+
 
 
 
