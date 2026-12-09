@@ -4,6 +4,9 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AdminAuthController;
 use App\Http\Controllers\AdminProfilController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\LibraryController; 
+
+
 
 // Halaman login admin (boleh dibuka tanpa login)
 Route::get('/admin/login', fn () => view('admin.login'))
@@ -58,4 +61,9 @@ Route::middleware('guest')->group(function () {
     // Simpan kata sandi baru
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])
         ->name('password.update');
+
+     Route::post('/audit-library', [LibraryController::class, 'store']);
+Route::put('/audit-library/{id}', [LibraryController::class, 'update']);
+Route::delete('/audit-library/{id}', [LibraryController::class, 'destroy']);
+
 });
