@@ -344,59 +344,6 @@
 @section('content')
 
 {{-- =============================================
-     DATA DUMMY — array lokal pengajuan buku
-     ============================================= --}}
-@php
-$bukuPengajuan = [
-    [
-        'id'          => 1,
-        'judul'       => 'Bumi',
-        'penulis'     => 'Tere Liye',
-        'kategori'    => 'Novel & Fiksi',
-        'penerbit'    => 'Gramedia Pustaka Utama',
-        'format'      => '440 H',
-        'sampul'      => 'images/books/bumi.jpeg',
-        'isbn'        => '978-602-03-0112-9',
-        'pengaju'     => 'Julian Mahesa (@julianm)',
-        'tanggal'     => '12 Nov 2024',
-        'status'      => 'menunggu',
-        'badge'       => 'MENUNGGU VERIFIKASI',
-        'is_approved' => false,
-    ],
-    [
-        'id'          => 2,
-        'judul'       => 'Bulan',
-        'penulis'     => 'Tere Liye',
-        'kategori'    => 'Novel & Fiksi',
-        'penerbit'    => 'Gramedia Pustaka Utama',
-        'format'      => '400 H',
-        'sampul'      => 'images/books/bulan.jpg',
-        'isbn'        => '978-602-03-1411-2',
-        'pengaju'     => 'Julian Mahesa (@julianm)',
-        'tanggal'     => '12 Nov 2024',
-        'status'      => 'menunggu',
-        'badge'       => 'MENUNGGU VERIFIKASI',
-        'is_approved' => false,
-    ],
-    [
-        'id'          => 3,
-        'judul'       => 'Matahari',
-        'penulis'     => 'Tere Liye',
-        'kategori'    => 'Novel & Fiksi',
-        'penerbit'    => 'Gramedia Pustaka Utama',
-        'format'      => '400 H',
-        'sampul'      => 'images/books/matahari.jpg',
-        'isbn'        => '978-602-03-3211-6',
-        'pengaju'     => 'Julian Mahesa (@julianm)',
-        'tanggal'     => '12 Nov 2024',
-        'status'      => 'menunggu',
-        'badge'       => 'MENUNGGU VERIFIKASI',
-        'is_approved' => false,
-    ],
-];
-@endphp
-
-{{-- =============================================
      HEADER HALAMAN
      ============================================= --}}
 <div class="curation-header">
@@ -637,14 +584,18 @@ $bukuPengajuan = [
             Buku akan masuk ke katalog resmi dan bisa dicari oleh semua pembaca.
         </p>
 
-        <div class="book-modal-actions">
-            <button type="button" class="btn-modal-cancel" id="btnApproveCancel">
-                Batal
-            </button>
-            <button type="button" class="btn-modal-confirm" id="btnApproveConfirm">
-                Ya, Tambahkan
-            </button>
-        </div>
+        <form id="approveForm" method="POST" action="">
+            @csrf
+            <div class="book-modal-actions">
+                <button type="button" class="btn-modal-cancel" id="btnApproveCancel">
+                    Batal
+                </button>
+                <button type="submit" class="btn-modal-confirm" id="btnApproveConfirm">
+                    Ya, Tambahkan
+                </button>
+            </div>
+        </form>
+
     </div>
 </div>
 
@@ -674,10 +625,11 @@ $bukuPengajuan = [
             </div>
         </div>
 
-        <form class="book-modal-form" id="rejectForm" novalidate>
+                <form class="book-modal-form" id="rejectForm" method="POST" action="" novalidate>
+            @csrf
             <div class="book-modal-field">
                 <label for="rejectReason" class="book-modal-label">Alasan Penolakan</label>
-                <select id="rejectReason" class="book-modal-select" required>
+                <select id="rejectReason" name="alasan" class="book-modal-select" required>
                     <option value="" disabled selected>Pilih alasan...</option>
                     <option value="Buku sudah ada di katalog (duplikat)">Buku sudah ada di katalog (duplikat)</option>
                     <option value="Data buku tidak lengkap">Data buku tidak lengkap</option>
@@ -689,7 +641,7 @@ $bukuPengajuan = [
 
             <div class="book-modal-field">
                 <label for="rejectNotes" class="book-modal-label">Catatan untuk Pengaju (opsional)</label>
-                <textarea id="rejectNotes" class="book-modal-textarea" rows="3" placeholder="Tambahkan penjelasan singkat..."></textarea>
+                <textarea id="rejectNotes" name="catatan" class="book-modal-textarea" rows="3" placeholder="Tambahkan penjelasan singkat..."></textarea>
             </div>
 
             <div class="book-modal-actions">
@@ -735,7 +687,7 @@ $bukuPengajuan = [
         <p class="tb-desc">Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda <span>*</span> wajib diisi.</p>
 
         {{-- TODO: ganti action ke route backend, misalnya {{ route('admin.buku.store') }} --}}
-        <form id="formTambahBuku" action="#" method="POST" enctype="multipart/form-data" novalidate>
+        <form id="formTambahBuku" action="{{ route('admin.buku.store') }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
 
             <div class="tb-grid">
@@ -966,71 +918,12 @@ $bukuPengajuan = [
             return !pertamaSalah;
         }
 
-        /* ---------- Simpan ---------- */
+
+         /* ---------- Simpan ---------- */
         form.addEventListener('submit', (e) => {
-            // TODO: saat backend siap, hapus preventDefault & biarkan form terkirim ke server
-            e.preventDefault();
-            if (!validasi()) return;
-
-            const data = {
-                judul:    document.getElementById('tbJudul').value.trim(),
-                penulis:  document.getElementById('tbPenulis').value.trim(),
-                penerbit: document.getElementById('tbPenerbit').value.trim(),
-                isbn:     document.getElementById('tbIsbn').value.trim(),
-                kategori: document.getElementById('tbKategori').value,
-                format:   document.getElementById('tbFormat').value,
-                halaman:  document.getElementById('tbHalaman').value.trim(),
-            };
-            const chip = data.format === 'Paperback' && data.halaman ? data.halaman + ' H' : data.format;
-            const tanggal = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-            const id = 'baru-' + Date.now();
-
-            const sampulHtml = sampulUrl
-                ? '<img src="' + sampulUrl + '" alt="Sampul ' + esc(data.judul) + '" class="book-cover-img">'
-                : '<div class="cover-inner"><span class="cover-mock-title">' + esc(data.judul) + '</span><span class="cover-mock-deco"></span></div>';
-
-            // Kartu baru dengan susunan yang sama seperti kartu pengajuan
-            const kartu = document.createElement('article');
-            kartu.className = 'book-card tb-baru';
-            kartu.dataset.id = id;
-            kartu.dataset.status = 'disetujui';
-            kartu.dataset.judul = data.judul;
-            kartu.dataset.penulis = data.penulis;
-            kartu.dataset.isbn = data.isbn;
-            kartu.dataset.pengaju = 'Admin';
-            kartu.dataset.sampul = sampulUrl || '';
-            kartu.innerHTML =
-                  '<div class="card-select-wrapper"><input type="checkbox" class="card-checkbox item-checkbox" value="' + id + '" aria-label="Pilih buku ' + esc(data.judul) + '"></div>'
-                + '<div class="book-cover">' + sampulHtml + '<span class="cover-chip">' + esc(chip) + '</span></div>'
-                + '<div class="book-content">'
-                +   '<div class="book-meta-top">'
-                +     '<span class="book-category">' + esc(data.kategori.toUpperCase()) + ' &bull; ' + esc(data.penerbit.toUpperCase()) + '</span>'
-                +     '<span class="status-pill">DITAMBAHKAN ADMIN</span>'
-                +   '</div>'
-                +   '<h2 class="book-title">' + esc(data.judul) + '</h2>'
-                +   '<p class="book-author">' + esc(data.penulis) + '</p>'
-                +   '<div class="book-info-box">'
-                +     '<div class="info-col"><span class="info-label">ISBN-13</span><span class="info-value info-isbn">' + esc(data.isbn) + '</span></div>'
-                +     '<div class="info-col"><span class="info-label">PENGAJU</span><span class="info-value">Admin (manual)</span></div>'
-                +     '<div class="info-col"><span class="info-label">TANGGAL PENGAJUAN</span><span class="info-value">' + esc(tanggal) + '</span></div>'
-                +   '</div>'
-                +   '<div class="book-actions"><div class="action-right">'
-                +     '<span class="text-approved"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg> Sudah ditambahkan ke katalog</span>'
-                +   '</div></div>'
-                + '</div>';
-
-            const daftar = document.getElementById('bookCardsContainer');
-            daftar.insertBefore(kartu, daftar.querySelector('.book-card') || daftar.firstChild);
-
-            // Sampul sekarang dipakai kartu, jangan dihapus dari memori
-            sampulUrl = null;
-            form.reset();
-            resetSampul();
-            document.getElementById('tbSinopsisHitung').textContent = '0';
-            tutup();
-
-            kartu.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            tampilkanToast('“' + data.judul + '” berhasil ditambahkan ke katalog.');
+            if (!validasi()) {
+                e.preventDefault();
+            }
         });
 
         /* ---------- Notifikasi ---------- */
@@ -1042,6 +935,58 @@ $bukuPengajuan = [
             clearTimeout(timerToast);
             timerToast = setTimeout(() => t.classList.remove('tampil'), 3200);
         }
+
+        @if ($errors->any())
+            buka();
+            tampilkanToast(@json($errors->first()));
+        @endif
+
+        @if (session('success'))
+            tampilkanToast(@json(session('success')));
+        @endif
+
+        document.querySelectorAll('.book-card').forEach((card) => {
+    const id = card.dataset.id;
+    const btnApprove = card.querySelector('.btn-approve');
+    const btnReject  = card.querySelector('.btn-reject');
+
+    if (btnApprove) {
+        btnApprove.addEventListener('click', () => {
+            const f = document.getElementById('approveForm');
+            if (f && id) f.action = `/admin/validasi-buku/${id}/approve`;
+        });
+    }
+
+    if (btnReject) {
+        btnReject.addEventListener('click', () => {
+            const f = document.getElementById('rejectForm');
+            if (f && id) f.action = `/admin/validasi-buku/${id}/reject`;
+        });
+    }
+});
+
+        /* ---------- Aksi Setujui & Tolak ke Backend ---------- */
+        document.querySelectorAll('.book-card').forEach((card) => {
+            const id = card.dataset.id;
+            const btnApprove = card.querySelector('.btn-approve');
+            const btnReject  = card.querySelector('.btn-reject');
+
+            if (btnApprove && id) {
+                btnApprove.addEventListener('click', () => {
+                    const f = document.getElementById('approveForm');
+                    if (f) f.action = `/admin/validasi-buku/${id}/approve`;
+                });
+            }
+
+            if (btnReject && id) {
+                btnReject.addEventListener('click', () => {
+                    const f = document.getElementById('rejectForm');
+                    if (f) f.action = `/admin/validasi-buku/${id}/reject`;
+                });
+            }
+        });
+
+
     });
     </script>
 @endsection

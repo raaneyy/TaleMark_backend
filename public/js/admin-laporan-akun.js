@@ -333,7 +333,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const dateValue = banDate ? banDate.value.trim() : '';
             const timeValue = banTime ? banTime.value.trim() : '';
             const targetUserId = banModal.getAttribute('data-id');
-            const targetUsername = banModal.getAttribute('data-username');
 
             if (!isPermanent) {
                 let hasError = false;
@@ -361,6 +360,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
             }
+
+            if (targetUserId) {
+                banForm.action = `/admin/laporan-akun/${targetUserId}/ban`;
+            }
+
+            HTMLFormElement.prototype.submit.call(banForm);
+        });
+    }
 
             // TODO: sambungkan ke route backend (id akun: targetUserId, is_permanent: isPermanent, banned_until: `${dateValue} ${timeValue}`)
 
@@ -419,8 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 : `Akun ${targetUsername || ''} berhasil di-banned sementara (simulasi tampilan)`;
             showToast(toastMsg);
         });
-    }
-
+    
     // --------------------------------------------------------------------------
     // 5. Pop-up Kirim Peringatan (Kasih Warning)
     // --------------------------------------------------------------------------
@@ -800,4 +806,26 @@ document.addEventListener('DOMContentLoaded', () => {
             if (deletePostOverlay && deletePostOverlay.classList.contains('is-active')) closeDeletePostModal();
         }
     });
+    document.addEventListener('click', (event) => {
+    const btnBan = event.target.closest('.btn-ban');
+    if (btnBan) {
+        const card = btnBan.closest('.report-card');
+        const id = btnBan.dataset.id || (card ? card.dataset.id : '');
+        const banForm = document.getElementById('banForm');
+        if (banForm && id) {
+            banForm.action = `/admin/laporan-akun/${id}/ban`;
+        }
+    }
+
+    const btnWarn = event.target.closest('.btn-warn');
+    if (btnWarn) {
+        const card = btnWarn.closest('.report-card');
+        const id = btnWarn.dataset.id || (card ? card.dataset.id : '');
+        const warnForm = document.getElementById('warnForm');
+        if (warnForm && id) {
+            warnForm.action = `/admin/laporan-akun/${id}/warning`;
+        }
+    }
 });
+
+

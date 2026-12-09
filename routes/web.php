@@ -6,6 +6,10 @@ use App\Http\Controllers\AdminDashboardController;
 use App\Http\Controllers\AdminProfilController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\LibraryController; 
+use App\Http\Controllers\AdminValidasiBukuController;
+use App\Http\Controllers\AdminLaporanAkunController;
+
+
 
 
 
@@ -26,11 +30,34 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])
         ->name('admin.dashboard');
 
-    Route::get('/validasi-buku', fn () => view('admin.validasi-buku'))
+    Route::get('/validasi-buku', [AdminValidasiBukuController::class, 'index'])
         ->name('admin.validasi-buku');
 
-    Route::get('/laporan-akun', fn () => view('admin.laporan-akun'))
+    Route::post('/validasi-buku', [AdminValidasiBukuController::class, 'store'])
+        ->name('admin.buku.store');
+    
+    Route::post('/validasi-buku/{id}/approve', [AdminValidasiBukuController::class, 'approve'])
+        ->name('admin.buku.approve');
+
+    Route::post('/validasi-buku/{id}/reject', [AdminValidasiBukuController::class, 'reject'])
+        ->name('admin.buku.reject');
+
+
+    Route::get('/laporan-akun', [AdminLaporanAkunController::class, 'index'])
         ->name('admin.laporan-akun');
+
+    Route::post('/laporan-akun/{id}/ignore', [AdminLaporanAkunController::class, 'ignore'])
+        ->name('admin.laporan.ignore');
+
+    Route::post('/laporan-akun/{id}/warning', [AdminLaporanAkunController::class, 'warning'])
+        ->name('admin.laporan.warning');
+
+    Route::post('/laporan-akun/{id}/ban', [AdminLaporanAkunController::class, 'ban'])
+        ->name('admin.laporan.ban');
+
+    Route::post('/laporan-akun/{id}/unban', [AdminLaporanAkunController::class, 'unban'])
+        ->name('admin.laporan.unban');
+
 
     Route::get('/siaran-notifikasi', fn () => view('admin.siaran-notifikasi'))
         ->name('admin.siaran-notifikasi');
