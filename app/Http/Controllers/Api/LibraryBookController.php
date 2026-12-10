@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\LibraryBook;
+use App\Services\ReadingActivityRecorder;
 use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,6 +16,8 @@ use Illuminate\Validation\ValidationException;
 
 class LibraryBookController extends Controller
 {
+    public function __construct(private readonly ReadingActivityRecorder $recorder) {}
+
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -133,6 +136,8 @@ class LibraryBookController extends Controller
             }
         }
 
+        $oldCurrentPage = (int) $book->current_page;
+        $oldStatus = (string) $book->status;
         $oldCoverImagePath = $book->cover_image_path;
 
         if ($coverImage instanceof UploadedFile) {
@@ -145,6 +150,16 @@ class LibraryBookController extends Controller
         $book->save();
 
         $this->deleteOldCoverImage($oldCoverImagePath, $book->cover_image_path);
+
+        $pagesRead = max(0, (int) $book->current_page - $oldCurrentPage);
+        if ((int) $book->total_pages > 0) {
+            $pagesRead = min($pagesRead, (int) $book->total_pages);
+        }
+
+        $bookFinished = $oldStatus !== LibraryBook::STATUS_FINISHED
+            && $book->status === LibraryBook::STATUS_FINISHED;
+
+        $this->recorder->record($this->userId($request), $pagesRead, $bookFinished);
 
         return response()->json([
             'success' => true,
