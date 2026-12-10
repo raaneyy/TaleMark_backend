@@ -21,12 +21,13 @@ class ReadingStatisticTest extends TestCase
             '--path' => 'database/migrations/0001_01_01_000000_create_users_table.php',
         ]);
 
-        Schema::dropIfExists('library');
-        Schema::create('library', function (Blueprint $table): void {
-            $table->increments('id_library');
-            $table->unsignedBigInteger('id_user');
-            $table->unsignedBigInteger('id_buku');
-            $table->string('status_baca');
+        Schema::dropIfExists('library_books');
+        Schema::create('library_books', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedBigInteger('user_id');
+            $table->string('title');
+            $table->string('author');
+            $table->string('status');
         });
 
         Schema::dropIfExists('streak');
@@ -139,12 +140,12 @@ class ReadingStatisticTest extends TestCase
             ],
         ]);
 
-        DB::table('library')->insert([
-            ['id_user' => $user->id, 'id_buku' => 1, 'status_baca' => 'sedang dibaca'],
-            ['id_user' => $user->id, 'id_buku' => 2, 'status_baca' => 'sedang dibaca'],
-            ['id_user' => $user->id, 'id_buku' => 3, 'status_baca' => 'sudah'],
-            ['id_user' => $user->id, 'id_buku' => 4, 'status_baca' => 'belum'],
-            ['id_user' => $otherUser->id, 'id_buku' => 5, 'status_baca' => 'sudah'],
+        DB::table('library_books')->insert([
+            ['user_id' => $user->id, 'title' => 'Buku 1', 'author' => 'Penulis 1', 'status' => 'Sedang Dibaca'],
+            ['user_id' => $user->id, 'title' => 'Buku 2', 'author' => 'Penulis 2', 'status' => 'Sedang Dibaca'],
+            ['user_id' => $user->id, 'title' => 'Buku 3', 'author' => 'Penulis 3', 'status' => 'Sudah Selesai'],
+            ['user_id' => $user->id, 'title' => 'Buku 4', 'author' => 'Penulis 4', 'status' => 'Akan Dibaca (TBR)'],
+            ['user_id' => $otherUser->id, 'title' => 'Buku 5', 'author' => 'Penulis 5', 'status' => 'Sedang Dibaca'],
         ]);
 
         $response = $this->getJson('/api/reading-statistics');
@@ -184,9 +185,9 @@ class ReadingStatisticTest extends TestCase
                         'total_pages_read' => 370,
                         'currently_reading_books' => 2,
                         'books_by_status' => [
-                            'sedang dibaca' => 2,
-                            'sudah' => 1,
-                            'belum' => 1,
+                            'Sedang Dibaca' => 2,
+                            'Sudah Selesai' => 1,
+                            'Akan Dibaca (TBR)' => 1,
                         ],
                     ],
                 ],

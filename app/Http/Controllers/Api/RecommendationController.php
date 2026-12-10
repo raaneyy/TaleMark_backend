@@ -6,75 +6,199 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class RecommendationController extends Controller
 {
+    private const LIMIT = 10;
+
     public function index(Request $request): JsonResponse
     {
-        $idUser = $request->user()->id;
-        $limit = 10;
+        $userId = (int) $request->user()->id;
 
-        $inLibrary = DB::table('library')->where('id_user', $idUser)->pluck('id_buku');
+        $userBooks = DB::table('library_books')
+            ->where('user_id', $userId)
+            ->get();
 
-        $likedBookIds = DB::table('library')
-            ->where('id_user', $idUser)
-            ->whereIn('status_baca', ['sudah', 'sedang dibaca'])
-            ->pluck('id_buku')
-            ->merge(
-                DB::table('review')
-                    ->where('id_user', $idUser)
-                    ->where('rating', '>=', 4)
-                    ->pluck('id_buku')
-            )
-            ->unique();
+        $otherBooks = DB::table('library_books')
+            ->where('user_id', '!=', $userId)
+            ->orderBy('id')
+            ->get();
 
-        $topGenres = DB::table('buku')
-            ->whereIn('id_buku', $likedBookIds)
-            ->whereNotNull('genre')
-            ->select('genre', DB::raw('COUNT(*) as total'))
-            ->groupBy('genre')
-            ->orderByDesc('total')
-            ->limit(3)
-            ->pluck('genre');
+        $ownedBookKeys = [];
+        $ownedOpenLibraryKeys = [];
+        $userAuthors = [];
+        $userGenres = [];
 
-        $base = function () use ($inLibrary) {
-            return DB::table('buku')
-                ->leftJoin('library', 'library.id_buku', '=', 'buku.id_buku')
-                ->where('buku.status_validasi', 'valid')
-                ->whereNotIn('buku.id_buku', $inLibrary)
-                ->select(
-                    'buku.id_buku',
-                    'buku.book_name',
-                    'buku.author',
-                    'buku.genre',
-                    'buku.cover',
-                    'buku.synopsis',
-                    DB::raw('COUNT(library.id_library) as popularitas')
-                )
-                ->groupBy('buku.id_buku')
-                ->orderByDesc('popularitas');
-        };
+        foreach ($userBooks as $book) {
+            $ownedBookKeys[$this->bookKey($book->title ?? '', $book->author ?? '')] = true;
 
-        $recommendations = collect();
+            $openLibraryKey = trim((string) ($book->open_library_key ?? ''));
+            if ($openLibraryKey !== '') {
+                $ownedOpenLibraryKeys[$openLibraryKey] = true;
+            }
 
-        if ($topGenres->isNotEmpty()) {
-            $recommendations = $base()
-                ->whereIn('buku.genre', $topGenres)
-                ->limit($limit)
-                ->get();
+            $normalizedAuthor = $this->normalizeText($book->author ?? '');
+            if ($normalizedAuthor !== '') {
+                $userAuthors[$normalizedAuthor] = true;
+            }
+
+            foreach ($this->extractValidGenres($book->genres ?? null) as $genre) {
+                $userGenres[$this->normalizeText($genre)] = true;
+            }
         }
 
-        if ($recommendations->count() < $limit) {
-            $fill = $base()
-                ->whereNotIn('buku.id_buku', $recommendations->pluck('id_buku'))
-                ->limit($limit - $recommendations->count())
-                ->get();
-            $recommendations = $recommendations->concat($fill);
+        $groupedCandidates = [];
+
+        foreach ($otherBooks as $book) {
+            $openLibraryKey = trim((string) ($book->open_library_key ?? ''));
+            $key = $this->bookKey($book->title ?? '', $book->author ?? '');
+
+            if (isset($ownedBookKeys[$key]) || ($openLibraryKey !== '' && isset($ownedOpenLibraryKeys[$openLibraryKey]))) {
+                continue;
+            }
+
+            $validGenres = $this->extractValidGenres($book->genres ?? null);
+
+            if (! isset($groupedCandidates[$key])) {
+                $groupedCandidates[$key] = [
+                    'representative' => $book,
+                    'user_ids' => [],
+                    'genres' => $validGenres,
+                ];
+            } else {
+                $groupedCandidates[$key]['genres'] = array_values(array_unique(array_merge(
+                    $groupedCandidates[$key]['genres'],
+                    $validGenres
+                )));
+            }
+
+            $groupedCandidates[$key]['user_ids'][(int) $book->user_id] = true;
         }
+
+        $hasUserBooks = $userBooks->isNotEmpty();
+
+        $scoredCandidates = collect($groupedCandidates)
+            ->map(function (array $group) use ($hasUserBooks, $userAuthors, $userGenres): array {
+                $book = $group['representative'];
+                $genres = $group['genres'];
+                $popularity = count($group['user_ids']);
+                $score = 0;
+
+                if ($hasUserBooks) {
+                    $normalizedAuthor = $this->normalizeText($book->author ?? '');
+                    if ($normalizedAuthor !== '' && isset($userAuthors[$normalizedAuthor])) {
+                        $score += 3;
+                    }
+
+                    $seenGenreKeys = [];
+                    foreach ($genres as $genre) {
+                        $normalizedGenre = $this->normalizeText($genre);
+                        if ($normalizedGenre !== '' && ! isset($seenGenreKeys[$normalizedGenre])) {
+                            $seenGenreKeys[$normalizedGenre] = true;
+
+                            if (isset($userGenres[$normalizedGenre])) {
+                                $score += 2;
+                            }
+                        }
+                    }
+                }
+
+                return [
+                    'score' => $score,
+                    'popularitas' => $popularity,
+                    'item' => [
+                        'id_buku' => (int) $book->id,
+                        'book_name' => (string) $book->title,
+                        'author' => $book->author,
+                        'genre' => $genres[0] ?? '',
+                        'cover' => $this->resolveCoverUrl($book),
+                        'synopsis' => $book->description ?? null,
+                        'popularitas' => $popularity,
+                    ],
+                ];
+            })
+            ->sort(function (array $a, array $b): int {
+                if ($a['score'] !== $b['score']) {
+                    return $b['score'] <=> $a['score'];
+                }
+
+                if ($a['popularitas'] !== $b['popularitas']) {
+                    return $b['popularitas'] <=> $a['popularitas'];
+                }
+
+                return strcmp(
+                    $this->normalizeText($a['item']['book_name']),
+                    $this->normalizeText($b['item']['book_name'])
+                );
+            })
+            ->take(self::LIMIT)
+            ->pluck('item')
+            ->values();
 
         return response()->json([
             'success' => true,
-            'data' => $recommendations->values(),
+            'data' => $scoredCandidates,
         ]);
+    }
+
+    private function normalizeText(?string $value): string
+    {
+        return mb_strtolower(trim((string) $value), 'UTF-8');
+    }
+
+    private function bookKey(?string $title, ?string $author): string
+    {
+        return $this->normalizeText($title)."\0".$this->normalizeText($author);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function extractValidGenres(mixed $rawGenres): array
+    {
+        if ($rawGenres === null || $rawGenres === '') {
+            return [];
+        }
+
+        $decoded = is_array($rawGenres)
+            ? $rawGenres
+            : json_decode((string) $rawGenres, true);
+
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        $genres = [];
+
+        foreach ($decoded as $item) {
+            if (! is_string($item)) {
+                continue;
+            }
+
+            $trimmed = trim($item);
+            if ($trimmed === '' || $this->normalizeText($trimmed) === 'buku') {
+                continue;
+            }
+
+            $genres[] = $trimmed;
+        }
+
+        return array_values(array_unique($genres));
+    }
+
+    private function resolveCoverUrl(object $book): ?string
+    {
+        $coverUrl = isset($book->cover_url) ? trim((string) $book->cover_url) : '';
+        if ($coverUrl !== '') {
+            return $coverUrl;
+        }
+
+        $coverImagePath = isset($book->cover_image_path) ? trim((string) $book->cover_image_path) : '';
+        if ($coverImagePath !== '') {
+            return Storage::disk('public')->url($coverImagePath);
+        }
+
+        return null;
     }
 }

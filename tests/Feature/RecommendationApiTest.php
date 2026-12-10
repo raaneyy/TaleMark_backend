@@ -20,42 +20,40 @@ class RecommendationApiTest extends TestCase
             '--path' => 'database/migrations/0001_01_01_000000_create_users_table.php',
         ]);
 
-        Schema::dropIfExists('buku');
-        Schema::create('buku', function (Blueprint $table): void {
-            $table->unsignedInteger('id_buku')->primary();
-            $table->string('book_name');
-            $table->string('author')->nullable();
-            $table->string('genre')->nullable();
-            $table->string('cover')->nullable();
-            $table->text('synopsis')->nullable();
-            $table->string('status_validasi')->default('valid');
-        });
-
-        Schema::dropIfExists('library');
-        Schema::create('library', function (Blueprint $table): void {
-            $table->increments('id_library');
-            $table->unsignedBigInteger('id_user');
-            $table->unsignedInteger('id_buku');
-            $table->string('status_baca');
-        });
-
-        Schema::dropIfExists('review');
-        Schema::create('review', function (Blueprint $table): void {
-            $table->increments('id_review');
-            $table->unsignedBigInteger('id_user');
-            $table->unsignedInteger('id_buku');
-            $table->unsignedTinyInteger('rating');
+        Schema::dropIfExists('library_books');
+        Schema::create('library_books', function (Blueprint $table): void {
+            $table->increments('id');
+            $table->unsignedBigInteger('user_id');
+            $table->string('title');
+            $table->string('author');
+            $table->json('genres')->nullable();
+            $table->string('status');
+            $table->text('description')->nullable();
+            $table->string('cover_url')->nullable();
         });
     }
 
-    private function buku(int $id, string $genre, string $status = 'valid'): array
-    {
+    /**
+     * @param  array<int, string>|string|null  $genres
+     * @return array<string, mixed>
+     */
+    private function libraryBook(
+        int $userId,
+        string $title,
+        string $author,
+        array|string|null $genres = null,
+        string $status = 'Sedang Dibaca',
+        ?string $description = null,
+        ?string $coverUrl = null
+    ): array {
         return [
-            'id_buku' => $id,
-            'book_name' => 'Buku '.$id,
-            'author' => 'Penulis '.$id,
-            'genre' => $genre,
-            'status_validasi' => $status,
+            'user_id' => $userId,
+            'title' => $title,
+            'author' => $author,
+            'genres' => is_array($genres) ? json_encode($genres) : $genres,
+            'status' => $status,
+            'description' => $description,
+            'cover_url' => $coverUrl,
         ];
     }
 
@@ -64,92 +62,164 @@ class RecommendationApiTest extends TestCase
         $this->getJson('/api/recommendations')->assertStatus(401);
     }
 
-    public function test_recommends_books_from_favorite_genre_and_skips_owned_or_unvalidated(): void
+    public function test_books_already_owned_by_user_are_excluded(): void
     {
         $user = User::factory()->create();
         $other = User::factory()->create();
         Sanctum::actingAs($user);
 
-        DB::table('buku')->insert([
-            $this->buku(1, 'Fantasi'),               // sudah dibaca user
-            $this->buku(2, 'Fantasi'),               // kandidat utama
-            $this->buku(3, 'Fantasi', 'menunggu'),   // belum divalidasi admin
-            $this->buku(4, 'Sains'),                 // genre lain, hanya pengisi
-            $this->buku(5, 'Fantasi'),               // sudah ada di library user
-        ]);
-
-        DB::table('library')->insert([
-            ['id_user' => $user->id, 'id_buku' => 1, 'status_baca' => 'sudah'],
-            ['id_user' => $user->id, 'id_buku' => 5, 'status_baca' => 'belum'],
-            ['id_user' => $other->id, 'id_buku' => 4, 'status_baca' => 'sudah'],
+        DB::table('library_books')->insert([
+            $this->libraryBook($user->id, 'Laskar Pelangi', 'Andrea Hirata', ['Drama'], 'Sudah Selesai'),
+            $this->libraryBook($other->id, '  laskar pelangi ', ' ANDREA HIRATA ', ['Drama'], 'Sudah Selesai'),
+            $this->libraryBook($other->id, 'Sang Pemimpi', 'Andrea Hirata', ['Drama'], 'Sedang Dibaca'),
         ]);
 
         $response = $this->getJson('/api/recommendations');
 
         $response->assertStatus(200)->assertJson(['success' => true]);
 
-        $ids = collect($response->json('data'))->pluck('id_buku')->all();
+        $titles = collect($response->json('data'))->pluck('book_name')->all();
 
-        $this->assertEquals([2, 4], $ids);
+        $this->assertSame(['Sang Pemimpi'], $titles);
     }
 
-    public function test_new_user_gets_popular_valid_books(): void
+    public function test_books_by_same_author_as_user_library_rank_highest(): void
     {
         $user = User::factory()->create();
-        $other = User::factory()->create();
-        $another = User::factory()->create();
+        $otherA = User::factory()->create();
+        $otherB = User::factory()->create();
         Sanctum::actingAs($user);
 
-        DB::table('buku')->insert([
-            $this->buku(1, 'Fantasi'),
-            $this->buku(2, 'Sains'),
-            $this->buku(3, 'Fantasi', 'menunggu'),
-        ]);
-
-        DB::table('library')->insert([
-            ['id_user' => $other->id, 'id_buku' => 1, 'status_baca' => 'sudah'],
-            ['id_user' => $another->id, 'id_buku' => 1, 'status_baca' => 'sudah'],
-            ['id_user' => $other->id, 'id_buku' => 2, 'status_baca' => 'sudah'],
-            ['id_user' => $other->id, 'id_buku' => 3, 'status_baca' => 'sudah'],
+        DB::table('library_books')->insert([
+            $this->libraryBook($user->id, 'Bumi', 'Tere Liye', ['Fantasi'], 'Sudah Selesai'),
+            // Buku populer dari penulis berbeda (+0 author, +0 genre)
+            $this->libraryBook($otherA->id, 'Atomic Habits', 'James Clear', ['Self Improvement']),
+            $this->libraryBook($otherB->id, 'Atomic Habits', 'James Clear', ['Self Improvement']),
+            // Buku dengan penulis yang sama (+3 author)
+            $this->libraryBook($otherA->id, 'Bulan', 'tere liye ', ['Misteri']),
         ]);
 
         $response = $this->getJson('/api/recommendations');
 
         $response->assertStatus(200);
 
-        $ids = collect($response->json('data'))->pluck('id_buku')->all();
+        $titles = collect($response->json('data'))->pluck('book_name')->all();
 
-        $this->assertEquals([1, 2], $ids);
+        $this->assertSame(['Bulan', 'Atomic Habits'], $titles);
     }
 
-    public function test_high_rating_review_influences_favorite_genre(): void
+    public function test_new_user_without_books_gets_most_popular_books(): void
     {
         $user = User::factory()->create();
-        $other = User::factory()->create();
+        $otherA = User::factory()->create();
+        $otherB = User::factory()->create();
         Sanctum::actingAs($user);
 
-        DB::table('buku')->insert([
-            $this->buku(1, 'Fantasi'),  // ada di library user (belum), tapi dinilai 5
-            $this->buku(2, 'Fantasi'),  // seharusnya direkomendasikan lebih dulu
-            $this->buku(3, 'Sains'),    // lebih populer, tapi genre lain
-        ]);
-
-        DB::table('library')->insert([
-            ['id_user' => $user->id, 'id_buku' => 1, 'status_baca' => 'belum'],
-            ['id_user' => $other->id, 'id_buku' => 3, 'status_baca' => 'sudah'],
-            ['id_user' => $other->id, 'id_buku' => 3, 'status_baca' => 'sudah'],
-        ]);
-
-        DB::table('review')->insert([
-            ['id_user' => $user->id, 'id_buku' => 1, 'rating' => 5],
+        DB::table('library_books')->insert([
+            $this->libraryBook($otherA->id, 'Filosofi Teras', 'Henry Manampiring'),
+            $this->libraryBook($otherA->id, 'Laut Bercerita', 'Leila S. Chudori'),
+            $this->libraryBook($otherB->id, 'Laut Bercerita', 'Leila S. Chudori'),
         ]);
 
         $response = $this->getJson('/api/recommendations');
 
         $response->assertStatus(200);
 
-        $ids = collect($response->json('data'))->pluck('id_buku')->all();
+        $titles = collect($response->json('data'))->pluck('book_name')->all();
 
-        $this->assertEquals([2, 3], $ids);
+        $this->assertSame(['Laut Bercerita', 'Filosofi Teras'], $titles);
+    }
+
+    public function test_same_book_from_two_users_is_merged_once_with_popularity_two(): void
+    {
+        $user = User::factory()->create();
+        $otherA = User::factory()->create();
+        $otherB = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        DB::table('library_books')->insert([
+            $this->libraryBook($otherA->id, 'Dune', 'Frank Herbert', ['Sci-Fi']),
+            $this->libraryBook($otherB->id, '  dune ', 'frank herbert ', ['Sci-Fi']),
+        ]);
+
+        $response = $this->getJson('/api/recommendations');
+
+        $response->assertStatus(200)
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.book_name', 'Dune')
+            ->assertJsonPath('data.0.popularitas', 2);
+    }
+
+    public function test_placeholder_genre_buku_and_invalid_json_do_not_affect_score(): void
+    {
+        $user = User::factory()->create();
+        $otherA = User::factory()->create();
+        $otherB = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        DB::table('library_books')->insert([
+            $this->libraryBook($user->id, 'Buku User', 'Penulis User', ['Buku', 'Fantasi']),
+            // Hanya cocok placeholder "Buku" dan punya popularitas 2 -> skor tetap 0
+            $this->libraryBook($otherA->id, 'Buku Placeholder', 'Penulis Lain', ['Buku']),
+            $this->libraryBook($otherB->id, 'Buku Placeholder', 'Penulis Lain', ['buku']),
+            // JSON rusak -> tidak error, skor 0
+            $this->libraryBook($otherA->id, 'Buku Json Rusak', 'Penulis Lain', '{rusak'),
+            // Cocok genre asli "fantasi" (+2) walau popularitas 1
+            $this->libraryBook($otherA->id, 'Buku Fantasi', 'Penulis Lain 2', ['Buku', 'fantasi']),
+        ]);
+
+        $response = $this->getJson('/api/recommendations');
+
+        $response->assertStatus(200);
+
+        $data = collect($response->json('data'));
+
+        $this->assertSame(
+            ['Buku Fantasi', 'Buku Placeholder', 'Buku Json Rusak'],
+            $data->pluck('book_name')->all()
+        );
+        $this->assertSame('fantasi', $data->firstWhere('book_name', 'Buku Fantasi')['genre']);
+        $this->assertSame('', $data->firstWhere('book_name', 'Buku Placeholder')['genre']);
+        $this->assertSame('', $data->firstWhere('book_name', 'Buku Json Rusak')['genre']);
+    }
+
+    public function test_response_item_structure_matches_expected_fields(): void
+    {
+        $user = User::factory()->create();
+        $other = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $id = DB::table('library_books')->insertGetId($this->libraryBook(
+            $other->id,
+            'Pulang',
+            'Leila S. Chudori',
+            ['Buku', 'Sejarah'],
+            'Sudah Selesai',
+            'Kisah eksil politik Indonesia.',
+            'https://example.com/pulang.jpg'
+        ));
+
+        $response = $this->getJson('/api/recommendations');
+
+        $response->assertStatus(200)
+            ->assertJson([
+                'success' => true,
+                'data' => [
+                    [
+                        'id_buku' => $id,
+                        'book_name' => 'Pulang',
+                        'author' => 'Leila S. Chudori',
+                        'genre' => 'Sejarah',
+                        'cover' => 'https://example.com/pulang.jpg',
+                        'synopsis' => 'Kisah eksil politik Indonesia.',
+                        'popularitas' => 1,
+                    ],
+                ],
+            ]);
+
+        $this->assertSame(
+            ['id_buku', 'book_name', 'author', 'genre', 'cover', 'synopsis', 'popularitas'],
+            array_keys($response->json('data.0'))
+        );
     }
 }

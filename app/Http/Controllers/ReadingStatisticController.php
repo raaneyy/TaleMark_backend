@@ -12,11 +12,11 @@ use Illuminate\Support\Facades\DB;
  * Menghitung ringkasan mingguan, bulanan, total, dan streak berdasarkan tabel:
  * - `statistik_user` (id_statistik_user, id_user, page_total, book_total, date)
  * - `streak` (id_streak, id_user, longest_streak, current_streak, last_read_date, update_at)
- * - `library` (id_library, id_user, id_buku, status_baca, current_page, finished_at, created_at, updated_at)
+ * - `library_books` (id, user_id, title, author, status, created_at, updated_at)
  */
 class ReadingStatisticController extends Controller
 {
-    private const TABEL_LIBRARY = 'library';
+    private const TABEL_LIBRARY_BOOKS = 'library_books';
 
     private const TABEL_STREAK = 'streak';
 
@@ -199,7 +199,7 @@ class ReadingStatisticController extends Controller
     }
 
     /**
-     * Hitung statistik kumulatif keseluruhan dari `statistik_user` dan jumlah buku per `status_baca` dari `library`.
+     * Hitung statistik kumulatif keseluruhan dari `statistik_user` dan jumlah buku per `status` dari `library_books`.
      *
      * @return array{total_completed_books: int, total_pages_read: int, currently_reading_books: int, books_by_status: object}
      */
@@ -213,19 +213,19 @@ class ReadingStatisticController extends Controller
         $totalCompleted = (int) ($totals->total_books ?? 0);
         $totalPages = (int) ($totals->total_pages ?? 0);
 
-        $booksByStatus = DB::table(self::TABEL_LIBRARY)
-            ->select('status_baca')
+        $booksByStatus = DB::table(self::TABEL_LIBRARY_BOOKS)
+            ->select('status')
             ->selectRaw('COUNT(*) as total')
-            ->where('id_user', $userId)
-            ->groupBy('status_baca')
-            ->pluck('total', 'status_baca')
+            ->where('user_id', $userId)
+            ->groupBy('status')
+            ->pluck('total', 'status')
             ->map(fn (mixed $count): int => (int) $count)
             ->all();
 
         return [
             'total_completed_books' => $totalCompleted,
             'total_pages_read' => $totalPages,
-            'currently_reading_books' => (int) ($booksByStatus['sedang dibaca'] ?? 0),
+            'currently_reading_books' => (int) ($booksByStatus['Sedang Dibaca'] ?? 0),
             'books_by_status' => (object) $booksByStatus,
         ];
     }
