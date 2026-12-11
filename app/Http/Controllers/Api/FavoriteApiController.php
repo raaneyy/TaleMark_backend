@@ -5,50 +5,28 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class FavoriteApiController extends Controller
 {
-    /**
-     * Menyelaraskan akun login Sanctum (tabel users) dengan tabel user (id_user)
-     * agar memenuhi relasi Foreign Key pada tabel buku_favorit.
-     */
-    private function resolveAppUserId($authUser): ?int
+    private function blockedResponse()
     {
-        $appUser = DB::table('user')
-            ->where('email', $authUser->email)
-            ->first();
-
-        if ($appUser) {
-            if ($appUser->status_akun !== 'aktif') {
-                return null;
-            }
-
-            return (int) $appUser->id_user;
-        }
-
-        return (int) DB::table('user')->insertGetId([
-            'name' => $authUser->name,
-            'email' => $authUser->email,
-            'password' => $authUser->password ?? bcrypt(Str::random(16)),
-            'status_akun' => 'aktif',
-        ]);
+        return response()->json([
+            'success' => false,
+            'message' => 'Akun pengguna tidak aktif atau diblokir.',
+        ], 403);
     }
 
     // Mengambil daftar buku favorit milik pengguna yang sedang login
     public function index(Request $request)
     {
-        $idUser = $this->resolveAppUserId($request->user());
-        if ($idUser === null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun pengguna tidak aktif atau diblokir.',
-            ], 403);
+        $user = $request->user();
+        if (($user->status_akun ?? 'aktif') !== 'aktif') {
+            return $this->blockedResponse();
         }
 
         $favorites = DB::table('buku_favorit')
             ->join('buku', 'buku_favorit.id_buku', '=', 'buku.id_buku')
-            ->where('buku_favorit.id_user', $idUser)
+            ->where('buku_favorit.id_user', $user->id)
             ->orderBy('buku_favorit.created_at', 'desc')
             ->select(
                 'buku_favorit.id_favorit',
@@ -67,12 +45,10 @@ class FavoriteApiController extends Controller
                 ->where('id_buku', $item->id_buku)
                 ->avg('rating');
 
-            $isbnClean = preg_replace('/[^0-9Xx]/', '', (string) $item->isbn);
-            $coverUrl = $item->cover_url ?: ($item->cover ?: (
-                $isbnClean !== ''
-                    ? "https://covers.openlibrary.org/b/isbn/{$isbnClean}-M.jpg?default=false"
-                    : null
-            ));
+            $isbnClean = $item->isbn ? preg_replace('/[^0-9Xx]/', '', $item->isbn) : null;
+            $coverUrl = $isbnClean
+                ? "https://covers.openlibrary.org/b/isbn/{$isbnClean}-M.jpg?default=false"
+                : null;
 
             $hasil[] = [
                 'id_favorit' => (int) $item->id_favorit,
@@ -101,22 +77,19 @@ class FavoriteApiController extends Controller
     // Menambah atau menghapus buku dari daftar favorit (toggle)
     public function toggle(Request $request)
     {
+        $user = $request->user();
+        if (($user->status_akun ?? 'aktif') !== 'aktif') {
+            return $this->blockedResponse();
+        }
+
         $validated = $request->validate([
             'id_buku' => 'required|integer|exists:buku,id_buku',
         ]);
 
-        $idUser = $this->resolveAppUserId($request->user());
-        if ($idUser === null) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Akun pengguna tidak aktif atau diblokir.',
-            ], 403);
-        }
-
         $idBuku = (int) $validated['id_buku'];
 
         $existing = DB::table('buku_favorit')
-            ->where('id_user', $idUser)
+            ->where('id_user', $user->id)
             ->where('id_buku', $idBuku)
             ->first();
 
@@ -133,7 +106,7 @@ class FavoriteApiController extends Controller
         }
 
         DB::table('buku_favorit')->insert([
-            'id_user' => $idUser,
+            'id_user' => $user->id,
             'id_buku' => $idBuku,
         ]);
 

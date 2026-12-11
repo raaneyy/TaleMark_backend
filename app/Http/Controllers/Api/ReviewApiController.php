@@ -5,26 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class ReviewApiController extends Controller
 {
-    // Sama seperti di FavoriteApiController: mencari id_user di tabel `user`
-    // berdasarkan email akun yang sedang login.
-    private function resolveAppUserId($authUser): ?int
+    // Akun yang tidak aktif/diblokir tidak boleh menulis atau menghapus ulasan
+    private function akunAktif($user): bool
     {
-        $appUser = DB::table('user')->where('email', $authUser->email)->first();
-
-        if ($appUser) {
-            return $appUser->status_akun === 'aktif' ? (int) $appUser->id_user : null;
-        }
-
-        return (int) DB::table('user')->insertGetId([
-            'name' => $authUser->name,
-            'email' => $authUser->email,
-            'password' => $authUser->password ?? bcrypt(Str::random(16)),
-            'status_akun' => 'aktif',
-        ]);
+        return ($user->status_akun ?? 'aktif') === 'aktif';
     }
 
     // Cek apakah buku ada dan sudah valid
@@ -47,17 +34,20 @@ class ReviewApiController extends Controller
 
         // Kalau Flutter mengirim token, kita tahu mana ulasan milik pengguna ini
         $authUser = $request->user('sanctum');
-        $myId = null;
-        if ($authUser) {
-            $row = DB::table('user')->where('email', $authUser->email)->first();
-            $myId = $row ? (int) $row->id_user : null;
-        }
+        $myId = $authUser ? (int) $authUser->id : null;
 
         $rows = DB::table('review')
-            ->join('user', 'review.id_user', '=', 'user.id_user')
+            ->join('users', 'review.id_user', '=', 'users.id')
             ->where('review.id_buku', $idBuku)
             ->orderBy('review.created_at', 'desc')
-            ->select('review.id_review', 'review.id_user', 'review.rating', 'review.review', 'review.created_at', 'user.name')
+            ->select(
+                'review.id_review',
+                'review.id_user',
+                'review.rating',
+                'review.review',
+                'review.created_at',
+                'users.name'
+            )
             ->get();
 
         $data = [];
@@ -108,13 +98,13 @@ class ReviewApiController extends Controller
             return response()->json(['success' => false, 'message' => 'Buku tidak ditemukan.'], 404);
         }
 
-        $idUser = $this->resolveAppUserId($request->user());
-        if ($idUser === null) {
+        $user = $request->user();
+        if (!$this->akunAktif($user)) {
             return response()->json(['success' => false, 'message' => 'Akun pengguna tidak aktif atau diblokir.'], 403);
         }
 
         $existing = DB::table('review')
-            ->where('id_user', $idUser)
+            ->where('id_user', $user->id)
             ->where('id_buku', $idBuku)
             ->first();
 
@@ -128,7 +118,7 @@ class ReviewApiController extends Controller
         }
 
         DB::table('review')->insert([
-            'id_user' => $idUser,
+            'id_user' => $user->id,
             'id_buku' => $idBuku,
             'rating' => $validated['rating'],
             'review' => $validated['review'] ?? null,
@@ -140,14 +130,14 @@ class ReviewApiController extends Controller
     // DELETE /api/reviews/{idReview} : hapus ulasan milik sendiri
     public function destroy(Request $request, $idReview)
     {
-        $idUser = $this->resolveAppUserId($request->user());
-        if ($idUser === null) {
+        $user = $request->user();
+        if (!$this->akunAktif($user)) {
             return response()->json(['success' => false, 'message' => 'Akun pengguna tidak aktif atau diblokir.'], 403);
         }
 
         $deleted = DB::table('review')
             ->where('id_review', (int) $idReview)
-            ->where('id_user', $idUser) // hanya boleh menghapus milik sendiri
+            ->where('id_user', $user->id) // hanya boleh menghapus milik sendiri
             ->delete();
 
         if (!$deleted) {
