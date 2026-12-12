@@ -15,7 +15,7 @@ return new class extends Migration
         if (! Schema::hasTable('buku')) {
             Schema::create('buku', function (Blueprint $table) {
                 $table->increments('id_buku');
-                $table->foreignId('id_user')->nullable()->constrained('users')->nullOnDelete();
+                $table->unsignedBigInteger('id_user')->nullable();
                 $table->unsignedInteger('id_admin')->nullable();
                 $table->string('book_name');
                 $table->string('cover')->nullable();
@@ -26,12 +26,19 @@ return new class extends Migration
                 $table->string('country', 100)->nullable();
                 $table->string('genre', 100)->nullable();
                 $table->string('isbn', 20)->nullable()->unique('uq_buku_isbn');
-                $table->string('status_validasi', 20)->default('menunggu');
+                $table->enum('status_validasi', ['menunggu', 'valid', 'ditolak'])->default('menunggu');
 
+                $table->index(['genre', 'country', 'release_date'], 'idx_buku_filter');
+                $table->foreign('id_user', 'fk_buku_user')
+                    ->references('id')
+                    ->on('users')
+                    ->nullOnDelete()
+                    ->cascadeOnUpdate();
                 $table->foreign('id_admin', 'fk_buku_admin')
                     ->references('id_admin')
                     ->on('admin')
-                    ->nullOnDelete();
+                    ->nullOnDelete()
+                    ->cascadeOnUpdate();
             });
         } elseif (! Schema::hasColumn('buku', 'cover')) {
             Schema::table('buku', function (Blueprint $table) {
@@ -42,17 +49,24 @@ return new class extends Migration
         if (! Schema::hasTable('library')) {
             Schema::create('library', function (Blueprint $table) {
                 $table->increments('id_library');
-                $table->foreignId('id_user')->constrained('users')->cascadeOnDelete();
+                $table->unsignedBigInteger('id_user');
                 $table->unsignedInteger('id_buku');
-                $table->string('status_baca', 20)->default('belum');
+                $table->enum('status_baca', ['belum', 'sedang dibaca', 'sudah'])->default('belum');
                 $table->unsignedInteger('current_page')->default(0);
                 $table->dateTime('finished_at')->nullable();
-                $table->timestamps();
+                $table->dateTime('created_at')->useCurrent();
+                $table->dateTime('updated_at')->useCurrent()->useCurrentOnUpdate();
 
+                $table->foreign('id_user', 'fk_library_user')
+                    ->references('id')
+                    ->on('users')
+                    ->cascadeOnDelete()
+                    ->cascadeOnUpdate();
                 $table->foreign('id_buku', 'fk_library_buku')
                     ->references('id_buku')
                     ->on('buku')
-                    ->cascadeOnDelete();
+                    ->cascadeOnDelete()
+                    ->cascadeOnUpdate();
                 $table->unique(['id_user', 'id_buku'], 'uq_library_user_buku');
             });
         }
@@ -60,16 +74,22 @@ return new class extends Migration
         if (! Schema::hasTable('review')) {
             Schema::create('review', function (Blueprint $table) {
                 $table->increments('id_review');
-                $table->foreignId('id_user')->constrained('users')->cascadeOnDelete();
+                $table->unsignedBigInteger('id_user');
                 $table->unsignedInteger('id_buku');
                 $table->unsignedTinyInteger('rating');
                 $table->text('review')->nullable();
                 $table->dateTime('created_at')->useCurrent();
 
+                $table->foreign('id_user', 'fk_review_user')
+                    ->references('id')
+                    ->on('users')
+                    ->cascadeOnDelete()
+                    ->cascadeOnUpdate();
                 $table->foreign('id_buku', 'fk_review_buku')
                     ->references('id_buku')
                     ->on('buku')
-                    ->cascadeOnDelete();
+                    ->cascadeOnDelete()
+                    ->cascadeOnUpdate();
                 $table->unique(['id_user', 'id_buku'], 'uq_review_user_buku');
             });
         }

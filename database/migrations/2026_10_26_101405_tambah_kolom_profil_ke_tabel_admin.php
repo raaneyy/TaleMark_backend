@@ -15,11 +15,10 @@ return new class extends Migration
         if (! Schema::hasTable('admin')) {
             Schema::create('admin', function (Blueprint $table) {
                 $table->increments('id_admin');
-                $table->string('username', 50)->unique();
+                $table->string('username', 50)->unique('uq_admin_username');
                 $table->string('password');
                 $table->string('nama', 100)->nullable();
-                $table->string('name', 100)->nullable();
-                $table->string('email', 150)->nullable()->unique();
+                $table->string('email', 150)->nullable()->unique('admin_email_unique');
                 $table->string('foto')->nullable();
             });
 

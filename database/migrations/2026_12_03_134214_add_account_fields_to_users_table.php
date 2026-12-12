@@ -13,7 +13,7 @@ return new class extends Migration
     {
         Schema::table('users', function (Blueprint $table) {
             if (! Schema::hasColumn('users', 'status_akun')) {
-                $table->string('status_akun', 20)->default('aktif')->after('password');
+                $table->enum('status_akun', ['aktif', 'nonaktif', 'diblokir'])->default('aktif')->after('password');
             }
             if (! Schema::hasColumn('users', 'username')) {
                 $table->string('username', 50)->nullable()->unique()->after('name');
