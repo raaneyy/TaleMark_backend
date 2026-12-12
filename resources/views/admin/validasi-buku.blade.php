@@ -246,29 +246,98 @@
         .tb-btn-simpan { border: 0; background: #111827; color: #FFFFFF; }
         .tb-btn-simpan:hover { background: #1F2937; }
 
-        /* Notifikasi berhasil */
+        /* Notifikasi status sesuai IMK (tengah bawah, warna semantik, & tombol tutup) */
         .tb-toast {
             position: fixed;
-            top: 24px;
-            right: 24px;
-            z-index: 1100;
-            max-width: calc(100vw - 48px);
+            bottom: 28px;
+            left: 50%;
+            z-index: 1200;
+            min-width: 320px;
+            max-width: min(480px, calc(100vw - 32px));
             display: flex;
             align-items: center;
-            gap: 10px;
-            padding: 12px 16px;
-            border-radius: 12px;
-            background: #111827;
-            color: #FFFFFF;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1.5px solid #16A34A;
+            background: #F0FDF4;
+            color: #14532D;
             font-family: 'Inter', system-ui, sans-serif;
-            font-size: 13px;
-            box-shadow: 0 12px 30px rgba(17, 24, 39, .2);
+            font-size: 13.5px;
+            line-height: 1.45;
+            box-shadow: 0 16px 36px rgba(17, 24, 39, .16);
             opacity: 0;
-            transform: translateY(-8px);
+            transform: translate(-50%, 16px);
             pointer-events: none;
-            transition: opacity .2s, transform .2s;
+            transition: opacity .22s ease, transform .22s ease;
         }
-        .tb-toast.tampil { opacity: 1; transform: none; }
+        .tb-toast.tampil {
+            opacity: 1;
+            transform: translate(-50%, 0);
+            pointer-events: auto;
+        }
+        .tb-toast.tb-toast-sukses {
+            border-color: #16A34A;
+            background: #F0FDF4;
+            color: #14532D;
+        }
+        .tb-toast.tb-toast-sukses .tb-toast-icon {
+            background: #16A34A;
+            color: #FFFFFF;
+        }
+        .tb-toast.tb-toast-gagal {
+            border-color: #DC2626;
+            background: #FEF2F2;
+            color: #7F1D1D;
+        }
+        .tb-toast.tb-toast-gagal .tb-toast-icon {
+            background: #DC2626;
+            color: #FFFFFF;
+        }
+        .tb-toast-icon {
+            flex-shrink: 0;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tb-toast-body {
+            flex: 1;
+            min-width: 0;
+        }
+        .tb-toast-title {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 1px;
+        }
+        .tb-toast-msg {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .tb-toast-close {
+            flex-shrink: 0;
+            width: 26px;
+            height: 26px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: inherit;
+            opacity: .65;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .tb-toast-close:hover {
+            opacity: 1;
+            background: rgba(0, 0, 0, .06);
+        }
 
         /* Kartu yang baru ditambahkan disorot sebentar */
         .book-card.tb-baru { animation: tbSorot 2.4s ease; }
@@ -285,6 +354,54 @@
             100%    { box-shadow: none; }
         }
 
+        /* =============================================
+           TOMBOL EDIT & HAPUS DI KARTU BUKU
+           ============================================= */
+        .book-actions {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .action-manage {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .btn-manage {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 36px;
+            padding: 0 14px;
+            border: 1px solid #E5E7EB;
+            border-radius: 10px;
+            background: #FFFFFF;
+            color: #374151;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+        .btn-manage:hover { background: #F3F4F6; border-color: #D1D5DB; }
+        .btn-manage-hapus { color: #B91C1C; }
+        .btn-manage-hapus:hover { background: #FEF2F2; border-color: #FECACA; }
+
+        /* Pop-up konfirmasi hapus (ukuran kecil) */
+        .tb-dialog.tb-dialog-sm { width: min(440px, 100%); }
+        .tb-confirm-text {
+            margin: 10px 0 0;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 14px;
+            line-height: 1.55;
+            color: #4B5563;
+        }
+        .tb-confirm-text strong { color: #111827; }
+        .tb-btn-hapus { border: 0; background: #DC2626; color: #FFFFFF; }
+        .tb-btn-hapus:hover { background: #B91C1C; }
+
         /* Tablet */
         @media (max-width: 760px) {
             .tb-grid { grid-template-columns: minmax(0, 1fr); }
@@ -294,6 +411,16 @@
         /* HP: pop-up layar penuh */
         @media (max-width: 640px) {
             .btn-kurasi { width: 100%; justify-content: center; }
+            .action-manage { width: 100%; }
+            .btn-manage { flex: 1; justify-content: center; }
+            .tb-overlay.tb-overlay-sm { padding: 16px; }
+            .tb-dialog.tb-dialog-sm {
+                height: auto;
+                max-height: calc(100% - 32px);
+                border: 1px solid #E5E7EB;
+                border-radius: 18px;
+                padding: 24px 20px;
+            }
             .tb-overlay { padding: 0; }
             .tb-dialog {
                 width: 100%;
@@ -317,15 +444,9 @@
                 padding: 0 12px;
                 white-space: nowrap;
             }
-            .tb-toast {
-                top: auto;
-                bottom: 16px;
-                left: 16px;
-                right: 16px;
-                max-width: none;
-            }
         }
     </style>
+
 @endsection
 
 {{-- Kolom pencarian di Topbar (sebelah kiri badge pengguna AGUS) --}}
@@ -414,6 +535,12 @@
                  data-penulis="{{ $buku['penulis'] }}"
                  data-isbn="{{ $buku['isbn'] }}"
                  data-pengaju="{{ $buku['pengaju'] }}"
+                 data-penerbit="{{ $buku['penerbit'] ?? '' }}"
+                 data-kategori="{{ $buku['kategori'] ?? '' }}"
+                 data-format="{{ $buku['format'] ?? '' }}"
+                 data-halaman="{{ $buku['halaman'] ?? '' }}"
+                 data-tahun="{{ $buku['tahun_terbit'] ?? ($buku['tahun'] ?? '') }}"
+                 data-sinopsis="{{ $buku['sinopsis'] ?? '' }}"
                  data-sampul="{{ !empty($buku['sampul']) ? asset($buku['sampul']) : '' }}">
 
             {{-- Checkbox seleksi kartu di kiri atas --}}
@@ -433,6 +560,7 @@
                         <span class="cover-mock-deco"></span>
                     </div>
                 @endif
+
                 {{-- Chip format di dalam sampul pojok kiri bawah --}}
                 <span class="cover-chip">{{ $buku['format'] }}</span>
             </div>
@@ -468,6 +596,25 @@
 
                 {{-- Baris Aksi --}}
                 <div class="book-actions">
+                    {{-- Tombol Edit & Hapus (Edit membuka pop-up "Tambah Buku Manual" dalam mode edit) --}}
+                    <div class="action-manage">
+                        <button type="button" class="btn-manage btn-edit" aria-label="Edit buku {{ $buku['judul'] }}">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
+                            </svg>
+                            Edit
+                        </button>
+                        <button type="button" class="btn-manage btn-manage-hapus btn-hapus" aria-label="Hapus buku {{ $buku['judul'] }}">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                <path d="M10 11v6M14 11v6"></path>
+                                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                            </svg>
+                            Hapus
+                        </button>
+                    </div>
+
                     {{-- Tombol aksi di kanan --}}
                     <div class="action-right">
                         @if ($buku['is_approved'])
@@ -682,13 +829,15 @@
             </svg>
         </button>
 
-        <p class="tb-kicker">Kurasi Judul Baru</p>
+        <p class="tb-kicker" id="tbKicker">Kurasi Judul Baru</p>
         <h2 class="tb-title" id="tambahBukuTitle">Tambah Buku Manual</h2>
-        <p class="tb-desc">Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda <span>*</span> wajib diisi.</p>
+        <p class="tb-desc" id="tbDesc">Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda <span>*</span> wajib diisi.</p>
 
         {{-- TODO: ganti action ke route backend, misalnya {{ route('admin.buku.store') }} --}}
         <form id="formTambahBuku" action="{{ route('admin.buku.store') }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
+            {{-- Aktif hanya saat mode edit (spoofing method PUT) --}}
+            <input type="hidden" name="_method" value="PUT" id="tbMethod" disabled>
 
             <div class="tb-grid">
 
@@ -783,7 +932,30 @@
 
             <div class="tb-actions">
                 <button type="button" class="tb-btn tb-btn-batal" data-tutup-tambah>Batal</button>
-                <button type="submit" class="tb-btn tb-btn-simpan">Simpan ke Katalog</button>
+                <button type="submit" class="tb-btn tb-btn-simpan" id="tbSimpan">Simpan ke Katalog</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{{-- =============================================
+     POP-UP KONFIRMASI HAPUS BUKU
+     ============================================= --}}
+<div class="tb-overlay tb-overlay-sm" id="hapusBukuModal" hidden>
+    <div class="tb-backdrop" data-tutup-hapus></div>
+
+    <div class="tb-dialog tb-dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="hapusBukuTitle" aria-describedby="hapusBukuDesc">
+        <p class="tb-kicker">Hapus Buku</p>
+        <h2 class="tb-title" id="hapusBukuTitle">Hapus buku ini?</h2>
+        <p class="tb-confirm-text" id="hapusBukuDesc">
+            Buku <strong id="hapusJudul">-</strong> akan dihapus. Tindakan ini tidak dapat dibatalkan.
+        </p>
+
+        <form id="formHapusBuku" action="" method="POST">
+            @csrf
+            <div class="tb-actions">
+                <button type="button" class="tb-btn tb-btn-batal" id="btnHapusBatal" data-tutup-hapus>Batal</button>
+                <button type="submit" class="tb-btn tb-btn-hapus">Ya, Hapus</button>
             </div>
         </form>
     </div>
@@ -793,6 +965,7 @@
 <div class="tb-toast" id="tbToast" role="status" aria-live="polite"></div>
 
 @endsection
+
 
 {{-- Script JS khusus validasi buku --}}
 @section('scripts')
@@ -811,11 +984,67 @@
         const sampulHapus   = document.getElementById('tbSampulHapus');
         const isiPreviewAwal = sampulPreview.innerHTML;
         let sampulUrl = null;
+        let previewDasar = isiPreviewAwal;   // tampilan sampul awal (placeholder atau sampul lama saat edit)
+        let editId = null;                   // null = mode tambah, selain itu = id buku yang diedit
+
+        const kickerModal  = document.getElementById('tbKicker');
+        const judulModal   = document.getElementById('tambahBukuTitle');
+        const descModal    = document.getElementById('tbDesc');
+        const tombolSimpan = document.getElementById('tbSimpan');
+        const inputMethod  = document.getElementById('tbMethod');
+        const descTambah   = descModal.innerHTML;
+        const actionTambah = form.getAttribute('action');
 
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         /* ---------- Buka & tutup ---------- */
-        function buka() {
+        // Isi dropdown; tambahkan opsi baru jika nilainya belum ada di daftar
+        function isiSelect(sel, nilai) {
+            if (!nilai) return;
+            if (![...sel.options].some(o => o.value === nilai)) sel.add(new Option(nilai, nilai));
+            sel.value = nilai;
+        }
+
+        // buka()      -> mode TAMBAH (form kosong)
+        // buka(kartu) -> mode EDIT (form diisi data dari kartu buku)
+        function buka(card) {
+            const edit = !!card;
+            form.reset();
+            ['judul', 'penulis', 'penerbit', 'isbn', 'kategori', 'format', 'halaman', 'tahun', 'sampul']
+                .forEach(n => setError(n, ''));
+
+            editId = edit ? card.dataset.id : null;
+            previewDasar = isiPreviewAwal;
+
+            if (edit) {
+                const d = card.dataset;
+                document.getElementById('tbJudul').value    = d.judul || '';
+                document.getElementById('tbPenulis').value  = d.penulis || '';
+                document.getElementById('tbPenerbit').value = d.penerbit || '';
+                document.getElementById('tbIsbn').value     = d.isbn || '';
+                document.getElementById('tbHalaman').value  = d.halaman || '';
+                document.getElementById('tbTahun').value    = d.tahun || '';
+                document.getElementById('tbSinopsis').value = d.sinopsis || '';
+                isiSelect(document.getElementById('tbKategori'), d.kategori);
+                isiSelect(document.getElementById('tbFormat'), d.format);
+                if (d.sampul) previewDasar = '<img src="' + esc(d.sampul) + '" alt="Sampul saat ini">';
+            }
+            document.getElementById('tbSinopsisHitung').textContent = document.getElementById('tbSinopsis').value.length;
+            resetSampul();
+
+            // Teks & tujuan form menyesuaikan mode
+            kickerModal.textContent  = edit ? 'Edit Buku' : 'Kurasi Judul Baru';
+            judulModal.textContent   = edit ? 'Edit Data Buku' : 'Tambah Buku Manual';
+            descModal.innerHTML      = edit
+                ? 'Ubah data buku lalu simpan. Sampul lama tetap dipakai jika tidak diganti. Kolom bertanda <span>*</span> wajib diisi.'
+                : descTambah;
+            tombolSimpan.textContent = edit ? 'Simpan Perubahan' : 'Simpan ke Katalog';
+            sampulHapus.textContent  = edit ? 'Batalkan sampul baru' : 'Hapus sampul';
+            inputMethod.disabled     = true;
+            form.action              = edit
+                ? '/admin/validasi-buku/' + encodeURIComponent(editId) + '/update'
+                : actionTambah;
+
             modal.hidden = false;
             document.body.classList.add('tb-terbuka');
             modal.querySelector('.tb-dialog').scrollTop = 0;
@@ -826,18 +1055,21 @@
             document.body.classList.remove('tb-terbuka');
             tombol.focus();
         }
-        tombol.addEventListener('click', buka);
+        tombol.addEventListener('click', () => buka());
         modal.querySelectorAll('[data-tutup-tambah]').forEach(el => el.addEventListener('click', tutup));
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !modal.hidden) tutup();
+            if (e.key !== 'Escape') return;
+            if (!modal.hidden) tutup();
+            if (!hapusModal.hidden) tutupHapus();
         });
+
 
         /* ---------- Sampul ---------- */
         function resetSampul() {
             if (sampulUrl) URL.revokeObjectURL(sampulUrl);
             sampulUrl = null;
             sampulInput.value = '';
-            sampulPreview.innerHTML = isiPreviewAwal;
+            sampulPreview.innerHTML = previewDasar;
             sampulHapus.hidden = true;
         }
         sampulInput.addEventListener('change', () => {
@@ -901,7 +1133,7 @@
 
             const angkaIsbn = v('tbIsbn').replace(/-/g, '');
             const isbnSudahAda = [...document.querySelectorAll('.book-card[data-isbn]')]
-                .some(k => k.dataset.isbn.replace(/-/g, '') === angkaIsbn);
+                .some(k => k.dataset.id !== editId && k.dataset.isbn.replace(/-/g, '') === angkaIsbn);
             cek('isbn', 'tbIsbn',
                 !angkaIsbn ? 'ISBN wajib diisi.'
                 : !/^\d{13}$/.test(angkaIsbn) ? 'ISBN-13 harus terdiri dari 13 angka.'
@@ -965,6 +1197,31 @@
     }
 });
 
+               /* ---------- Hapus buku (pop-up konfirmasi) ---------- */
+        const hapusModal = document.getElementById('hapusBukuModal');
+        const hapusForm  = document.getElementById('formHapusBuku');
+
+        function bukaHapus(card) {
+            document.getElementById('hapusJudul').textContent = card.dataset.judul || '-';
+            hapusForm.action = '/admin/validasi-buku/' + encodeURIComponent(card.dataset.id) + '/delete';
+            hapusModal.hidden = false;
+            document.body.classList.add('tb-terbuka');
+            setTimeout(() => document.getElementById('btnHapusBatal').focus(), 50);
+        }
+        function tutupHapus() {
+            hapusModal.hidden = true;
+            document.body.classList.remove('tb-terbuka');
+        }
+        hapusModal.querySelectorAll('[data-tutup-hapus]').forEach(el => el.addEventListener('click', tutupHapus));
+
+        /* ---------- Tombol Edit & Hapus pada kartu ---------- */
+        document.querySelectorAll('.book-card').forEach((card) => {
+            const btnEdit  = card.querySelector('.btn-edit');
+            const btnHapus = card.querySelector('.btn-hapus');
+            if (btnEdit)  btnEdit.addEventListener('click', () => buka(card));
+            if (btnHapus) btnHapus.addEventListener('click', () => bukaHapus(card));
+        });
+
         /* ---------- Aksi Setujui & Tolak ke Backend ---------- */
         document.querySelectorAll('.book-card').forEach((card) => {
             const id = card.dataset.id;
@@ -986,6 +1243,12 @@
             }
         });
 
+        /* ---------- Buka pop-up edit otomatis jika URL mengandung ?edit=ID ---------- */
+        const editParam = new URLSearchParams(window.location.search).get('edit');
+        if (editParam) {
+            const kartuEdit = document.querySelector(`.book-card[data-id="${CSS.escape(editParam)}"]`);
+            if (kartuEdit) buka(kartuEdit);
+        }
 
     });
     </script>

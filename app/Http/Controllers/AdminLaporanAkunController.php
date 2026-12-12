@@ -14,11 +14,17 @@ class AdminLaporanAkunController extends Controller
     {
         $rows = DB::table('laporan')
             ->leftJoin('users', 'laporan.id_user', '=', 'users.id')
+            ->leftJoin('post', 'laporan.id_post', '=', 'post.id_post')
+            ->leftJoin('users as post_author', 'post.id_user', '=', 'post_author.id')
             ->select(
                 'laporan.*',
                 'users.name as nama_user',
                 'users.email as email_user',
-                'users.created_at as user_created_at'
+                'users.created_at as user_created_at',
+                'post.caption as post_caption',
+                'post.post_status as post_status',
+                'post_author.name as nama_penulis_post',
+                'post_author.email as email_penulis_post'
             )
             ->orderByDesc('laporan.id_laporan')
             ->get();
@@ -27,7 +33,7 @@ class AdminLaporanAkunController extends Controller
         $laporanPostingan = [];
 
         foreach ($rows as $row) {
-            $statusDb = strtolower($row->status_laporan ?? 'pending');
+            $statusDb = strtolower($row->status_laporan ?? 'baru');
             $statusUi = in_array($statusDb, ['selesai', 'ditolak']) ? 'selesai' : 'baru';
 
             $namaUser = $row->nama_user ?? ('User #' . ($row->id_user ?? '0'));
@@ -59,17 +65,31 @@ class AdminLaporanAkunController extends Controller
             $tindakan = $statusDb === 'ditolak' ? 'DIABAIKAN' : 'WARNING';
 
             if (!empty($row->id_post)) {
+                $namaPenulis = $row->nama_penulis_post ?? $namaUser;
+                $emailPenulis = $row->email_penulis_post ?? $row->email_user;
+                $usernamePenulis = '@' . Str::before($emailPenulis ?? Str::slug($namaPenulis, '_'), '@');
+                $inisialPenulis  = strtoupper(Str::substr($namaPenulis, 0, 1)) ?: 'P';
+
+                $cuplikanAsli = !empty($row->post_caption)
+                    ? $row->post_caption
+                    : 'Post ID #' . $row->id_post . ' (Postingan telah dihapus atau tidak memiliki caption)';
+
                 $laporanPostingan[] = [
                     'id'             => $row->id_laporan,
-                    'penulis'        => $username,
-                    'inisial'        => $inisial,
+                    'id_post'        => $row->id_post,
+                    'penulis'        => $usernamePenulis,
+                    'inisial'        => $inisialPenulis,
                     'waktu'          => $waktu,
                     'pelapor_count'  => 1,
                     'alasan'         => $row->alasan ?? '-',
-                    'cuplikan'       => 'Post ID #' . $row->id_post . ' — ' . ($row->alasan ?? ''),
+                    'cuplikan'       => $cuplikanAsli,
+                    'post_status'    => $row->post_status ?? '-',
                     'kategori'       => $kategori,
                     'status'         => $statusUi,
                     'tingkat_risiko' => $risiko,
+                    'tindakan'       => $tindakan,
+                    'tanggal_ditutup'=> $tglTutup,
+                    'ditangani_oleh' => !empty($row->id_admin) ? 'Admin #' . $row->id_admin : 'Admin',
                 ];
             } else {
                 $targetJenis = !empty($row->id_komentar)
@@ -145,6 +165,64 @@ class AdminLaporanAkunController extends Controller
         return redirect()
             ->route('admin.laporan-akun')
             ->with('success', 'Blokir akun berhasil dibuka.');
+    }
+
+    public function hidePost($id)
+    {
+        $laporan = DB::table('laporan')->where('id_laporan', $id)->first();
+
+        if ($laporan && !empty($laporan->id_post)) {
+            $statusTersembunyi = $this->resolveHiddenPostStatus();
+
+            DB::table('post')
+                ->where('id_post', $laporan->id_post)
+                ->update([
+                    'post_status' => $statusTersembunyi,
+                    'update_at'   => now(),
+                ]);
+        }
+
+        $this->updateStatusLaporan($id, 'selesai');
+
+        return redirect()
+            ->route('admin.laporan-akun')
+            ->with('success', 'Postingan berhasil disembunyikan dan laporan diselesaikan.');
+    }
+
+    public function deletePost($id)
+    {
+        $laporan = DB::table('laporan')->where('id_laporan', $id)->first();
+
+        // Update status laporan terlebih dahulu sebelum menghapus post (menghindari FK constraint)
+        $this->updateStatusLaporan($id, 'selesai');
+
+        if ($laporan && !empty($laporan->id_post)) {
+            DB::table('laporan')
+                ->where('id_laporan', $id)
+                ->update(['id_post' => null]);
+
+            DB::table('post')
+                ->where('id_post', $laporan->id_post)
+                ->delete();
+        }
+
+        return redirect()
+            ->route('admin.laporan-akun')
+            ->with('success', 'Postingan berhasil dihapus secara permanen.');
+    }
+
+    private function resolveHiddenPostStatus(): string
+    {
+        $column = DB::selectOne("SHOW COLUMNS FROM `post` LIKE 'post_status'");
+        if ($column && isset($column->Type)) {
+            foreach (['disembunyikan', 'hidden', 'nonaktif', 'arsip', 'draft'] as $candidate) {
+                if (str_contains(strtolower($column->Type), "'{$candidate}'")) {
+                    return $candidate;
+                }
+            }
+        }
+
+        return 'hidden';
     }
 
     private function updateStatusLaporan($id, string $status): void

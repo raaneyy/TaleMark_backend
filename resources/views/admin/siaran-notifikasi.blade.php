@@ -1,6 +1,5 @@
 {{-- resources/views/admin/siaran-notifikasi.blade.php
      Halaman Kelola Notifikasi (Siaran Notifikasi) Admin TaleMark
-     Tampilan frontend murni untuk pengumuman editorial (backend dikerjakan terpisah)
 --}}
 @extends('layouts.admin')
 
@@ -9,56 +8,102 @@
 {{-- CSS khusus halaman siaran notifikasi --}}
 @section('styles')
     <link rel="stylesheet" href="{{ asset('css/admin-siaran-notifikasi.css') }}?v={{ file_exists(public_path('css/admin-siaran-notifikasi.css')) ? filemtime(public_path('css/admin-siaran-notifikasi.css')) : time() }}">
+    <style>
+        /* Toast IMK: tengah bawah layar, warna semantik hijau/merah, ikon & tombol tutup */
+        .imk-toast {
+            position: fixed;
+            bottom: 28px;
+            left: 50%;
+            z-index: 1200;
+            min-width: 320px;
+            max-width: min(480px, calc(100vw - 32px));
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 14px 16px;
+            border-radius: 14px;
+            border: 1.5px solid #16A34A;
+            background: #F0FDF4;
+            color: #14532D;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 13.5px;
+            line-height: 1.45;
+            box-shadow: 0 16px 36px rgba(17, 24, 39, .16);
+            opacity: 0;
+            transform: translate(-50%, 16px);
+            pointer-events: none;
+            transition: opacity .22s ease, transform .22s ease;
+        }
+        .imk-toast.tampil {
+            opacity: 1;
+            transform: translate(-50%, 0);
+            pointer-events: auto;
+        }
+        .imk-toast.imk-toast-sukses {
+            border-color: #16A34A;
+            background: #F0FDF4;
+            color: #14532D;
+        }
+        .imk-toast.imk-toast-sukses .imk-toast-icon {
+            background: #16A34A;
+            color: #FFFFFF;
+        }
+        .imk-toast.imk-toast-gagal {
+            border-color: #DC2626;
+            background: #FEF2F2;
+            color: #7F1D1D;
+        }
+        .imk-toast.imk-toast-gagal .imk-toast-icon {
+            background: #DC2626;
+            color: #FFFFFF;
+        }
+        .imk-toast-icon {
+            flex-shrink: 0;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .imk-toast-body { flex: 1; min-width: 0; }
+        .imk-toast-title { display: block; font-size: 13px; font-weight: 700; margin-bottom: 1px; }
+        .imk-toast-msg { display: block; font-size: 13px; font-weight: 500; }
+        .imk-toast-close {
+            flex-shrink: 0;
+            width: 26px;
+            height: 26px;
+            border: 0;
+            border-radius: 6px;
+            background: transparent;
+            color: inherit;
+            opacity: .65;
+            font-size: 18px;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .imk-toast-close:hover { opacity: 1; background: rgba(0, 0, 0, .06); }
+        .btn-cancel-edit {
+            height: 44px;
+            padding: 0 18px;
+            border: 1px solid #E5E7EB;
+            border-radius: 12px;
+            background: #FFFFFF;
+            color: #374151;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-right: 8px;
+        }
+        .btn-cancel-edit:hover { background: #F3F4F6; }
+    </style>
 @endsection
 
 @section('content')
-
-{{-- =============================================
-     DATA DUMMY — array lokal riwayat siaran
-     ============================================= --}}
-@php
-    $riwayatSiaran = [
-        [
-            'id'             => 'BRD-101',
-            'status'         => 'terkirim',
-            'label_status'   => 'TERKIRIM',
-            'waktu'          => '21 Okt 2024 08:00',
-            'judul'          => 'Selamat Hari Buku Nasional 2024',
-            'isi'            => 'Buku adalah jembatan sunyi yang menghubungkan dua jiwa yang tak pernah bersua.',
-            'terjangkau'     => '94.200',
-            'dibaca'         => '88,4%',
-        ],
-        [
-            'id'             => 'BRD-102',
-            'status'         => 'terjadwal',
-            'label_status'   => 'TERJADWAL',
-            'waktu'          => '25 Okt 2024 09:00',
-            'jadwal_kirim'   => 'Dikirim pada 25 Okt 2024, 09:00',
-            'judul'          => 'Pekan Literasi Dimulai Besok',
-            'isi'            => 'Nikmati kurasi esai eksklusif selama pekan literasi.',
-        ],
-        [
-            'id'             => 'BRD-103',
-            'status'         => 'terkirim',
-            'label_status'   => 'TERKIRIM',
-            'waktu'          => '18 Okt 2024 19:30',
-            'judul'          => 'Fitur Baru: Rekap Bacaan Akhir Bulan',
-            'isi'            => 'Pantau statistik membaca buku bulanan Anda dengan tampilan kalender interaktif.',
-            'terjangkau'     => '91.870',
-            'dibaca'         => '72,1%',
-        ],
-        [
-            'id'             => 'BRD-104',
-            'status'         => 'terkirim',
-            'label_status'   => 'TERKIRIM',
-            'waktu'          => '15 Okt 2024 20:00',
-            'judul'          => 'Pengingat Sesi Hening Malam Ini',
-            'isi'            => 'Sesi hening membaca bersama komunitas akan dimulai pukul 20:30 WIB. Siapkan buku favoritmu.',
-            'terjangkau'     => '90.540',
-            'dibaca'         => '65,3%',
-        ],
-    ];
-@endphp
 
 {{-- =============================================
      HEADER HALAMAN
@@ -83,11 +128,11 @@
             <div class="notif-card-icon" aria-hidden="true">
                 <svg viewBox="0 0 27 24" fill="currentColor"><rect x="0" y="0" width="17" height="3" rx="0.5"/><rect x="0" y="6" width="17" height="3" rx="0.5"/><rect x="0" y="12" width="11" height="3" rx="0.5"/><path d="M13.5 24V20.75L23.15 11.1Q23.75 10.5 24.35 11.1L26.4 13.15Q27 13.75 26.4 14.35L16.75 24Z"/><path d="M16.4 21.2L20.4 17.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round" fill="none"/></svg>
             </div>
-            <h2 class="notif-card-title">Form Pembuatan Notifikasi</h2>
+            <h2 class="notif-card-title" id="formCardTitle">Form Pembuatan Notifikasi</h2>
         </div>
 
         {{-- Form input notifikasi --}}
-        <form id="formSiaranNotifikasi" method="POST" action="#" novalidate>
+        <form id="formSiaranNotifikasi" method="POST" action="{{ route('admin.siaran-notifikasi.store') }}" data-store-action="{{ route('admin.siaran-notifikasi.store') }}" novalidate>
             @csrf
 
             {{-- Field 1: Judul Notifikasi --}}
@@ -101,6 +146,7 @@
                     id="judul"
                     name="judul"
                     class="form-input"
+                    value="{{ old('judul') }}"
                     placeholder="Hari Buku Nasional: Buka Lembaran Baru Hari Ini"
                     maxlength="60"
                     autocomplete="off"
@@ -112,7 +158,6 @@
             <div class="form-field">
                 <div class="field-label-row">
                     <label for="isi_pesan" class="field-label">Isi Pesan Editorial</label>
-                    {{-- TODO: fitur format kutipan ditentukan oleh tim backend/desain --}}
                     <span class="field-hint">Format Kutipan Tersedia</span>
                 </div>
                 <textarea
@@ -121,7 +166,7 @@
                     class="form-textarea"
                     rows="6"
                     placeholder="Hari ini adalah Hari Membaca Nasional! Luangkan 25 menit sesi hening di pojok favoritmu dan catat progres buku terbaru."
-                ></textarea>
+                >{{ old('isi_pesan') }}</textarea>
                 <span class="field-error" id="errorIsiPesan" aria-live="polite"></span>
             </div>
 
@@ -132,8 +177,8 @@
                 </div>
                 <div class="select-wrapper">
                     <select id="jadwal" name="jadwal" class="form-select">
-                        <option value="sekarang" selected>Kirim Sekarang (Segera)</option>
-                        <option value="jadwalkan">Jadwalkan Pengiriman</option>
+                        <option value="sekarang" {{ old('jadwal', 'sekarang') === 'sekarang' ? 'selected' : '' }}>Kirim Sekarang (Segera)</option>
+                        <option value="jadwalkan" {{ old('jadwal') === 'jadwalkan' ? 'selected' : '' }}>Jadwalkan Pengiriman</option>
                     </select>
                     {{-- Ikon jam --}}
                     <span class="select-icon" aria-hidden="true">
@@ -147,16 +192,16 @@
             </div>
 
             {{-- Field Tambahan: Tanggal & Waktu (muncul jika mode jadwal dipilih) --}}
-            <div id="scheduleFields" class="schedule-fields" style="display: none;">
+            <div id="scheduleFields" class="schedule-fields" style="{{ old('jadwal') === 'jadwalkan' ? 'display: block;' : 'display: none;' }}">
                 <div class="schedule-grid">
                     <div class="form-field">
                         <label for="tanggal" class="field-label">Tanggal Pengiriman</label>
-                        <input type="date" id="tanggal" name="tanggal" class="form-input">
+                        <input type="date" id="tanggal" name="tanggal" value="{{ old('tanggal') }}" class="form-input">
                         <span class="field-error" id="errorTanggal" aria-live="polite"></span>
                     </div>
                     <div class="form-field">
                         <label for="jam" class="field-label">Waktu Pengiriman</label>
-                        <input type="time" id="jam" name="jam" class="form-input">
+                        <input type="time" id="jam" name="jam" value="{{ old('jam') }}" class="form-input">
                         <span class="field-error" id="errorJam" aria-live="polite"></span>
                     </div>
                 </div>
@@ -165,6 +210,7 @@
 
             {{-- Tombol Aksi di Kanan Bawah --}}
             <div class="form-actions">
+                <button type="button" id="btnCancelEdit" class="btn-cancel-edit" style="display: none;">Batal Edit</button>
                 <button type="submit" id="btnSubmit" class="btn-send">
                     <svg viewBox="0 0 24 20.3" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0L24 10L0 20.3ZM2.8 4L17.5 10L2.8 16ZM2.8 8.3L10.5 10L2.8 12Z"/></svg>
                     <span id="btnSubmitText">Kirim Notifikasi Sekarang</span>
@@ -195,8 +241,12 @@
 
         {{-- Daftar Item Riwayat (Scroll di dalam panel) --}}
         <div class="history-list" id="broadcastHistoryList">
-            @foreach ($riwayatSiaran as $item)
-                <div class="history-item" data-id="{{ $item['id'] }}" data-status="{{ $item['status'] }}">
+            @forelse ($riwayatSiaran as $item)
+                <div class="history-item"
+                     data-id="{{ $item['id'] }}"
+                     data-status="{{ $item['status'] }}"
+                     data-tanggal="{{ $item['tanggal_raw'] ?? '' }}"
+                     data-jam="{{ $item['jam_raw'] ?? '' }}">
                     <div class="history-item-top">
                         <span class="history-status-pill pill-{{ $item['status'] }}">
                             {{ $item['label_status'] }}
@@ -218,13 +268,9 @@
                                 <span>dibaca</span>
                             </div>
                         </div>
-                    @elseif ($item['status'] === 'terjadwal')
-                        <p class="history-scheduled-info">
-                            {{ $item['jadwal_kirim'] ?? 'Dikirim pada 25 Okt 2024, 09:00' }}
-                        </p>
                     @else
-                        <p class="history-cancelled-info">
-                            Dibatalkan
+                        <p class="history-scheduled-info">
+                            {{ $item['jadwal_kirim'] }}
                         </p>
                     @endif
 
@@ -239,7 +285,11 @@
                         @endif
                     </div>
                 </div>
-            @endforeach
+            @empty
+                <div class="history-empty-state" style="display: block;">
+                    Belum ada riwayat notifikasi di database.
+                </div>
+            @endforelse
 
             {{-- Pesan kosong jika tidak ada item pada kategori yang dipilih --}}
             <div class="history-empty-state" id="historyEmptyState" style="display: none;">
@@ -251,12 +301,27 @@
 
 </div>
 
-{{-- Kontainer Toast Notifikasi --}}
-<div id="toastContainer" class="toast-container" aria-live="assertive"></div>
+{{-- Kontainer Toast Notifikasi IMK --}}
+<div id="imkToast" class="imk-toast" role="status" aria-live="polite"></div>
 
 @endsection
 
 {{-- Script JS khusus halaman siaran notifikasi --}}
 @section('scripts')
     <script src="{{ asset('js/admin-siaran-notifikasi.js') }}?v={{ file_exists(public_path('js/admin-siaran-notifikasi.js')) ? filemtime(public_path('js/admin-siaran-notifikasi.js')) : time() }}"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            @if ($errors->any())
+                window.showImkNotifToast(@json($errors->first()), 'gagal');
+            @endif
+
+            @if (session('error'))
+                window.showImkNotifToast(@json(session('error')), 'gagal');
+            @endif
+
+            @if (session('success'))
+                window.showImkNotifToast(@json(session('success')), 'sukses');
+            @endif
+        });
+    </script>
 @endsection

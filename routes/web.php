@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\LibraryController; 
 use App\Http\Controllers\AdminValidasiBukuController;
 use App\Http\Controllers\AdminLaporanAkunController;
+use App\Http\Controllers\AdminNotifikasiController;
 
 
 
@@ -35,12 +36,22 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
 
     Route::post('/validasi-buku', [AdminValidasiBukuController::class, 'store'])
         ->name('admin.buku.store');
+
+    Route::get('/validasi-buku/{id}/edit', [AdminValidasiBukuController::class, 'edit'])
+        ->name('admin.buku.edit');
+
+    Route::post('/validasi-buku/{id}/update', [AdminValidasiBukuController::class, 'update'])
+        ->name('admin.buku.update');
+
+    Route::post('/validasi-buku/{id}/delete', [AdminValidasiBukuController::class, 'destroy'])
+        ->name('admin.buku.delete');
     
     Route::post('/validasi-buku/{id}/approve', [AdminValidasiBukuController::class, 'approve'])
         ->name('admin.buku.approve');
 
     Route::post('/validasi-buku/{id}/reject', [AdminValidasiBukuController::class, 'reject'])
         ->name('admin.buku.reject');
+
 
 
     Route::get('/laporan-akun', [AdminLaporanAkunController::class, 'index'])
@@ -58,9 +69,24 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
     Route::post('/laporan-akun/{id}/unban', [AdminLaporanAkunController::class, 'unban'])
         ->name('admin.laporan.unban');
 
+    Route::post('/laporan-akun/{id}/hide-post', [AdminLaporanAkunController::class, 'hidePost'])
+        ->name('admin.laporan.hide-post');
 
-    Route::get('/siaran-notifikasi', fn () => view('admin.siaran-notifikasi'))
+    Route::post('/laporan-akun/{id}/delete-post', [AdminLaporanAkunController::class, 'deletePost'])
+        ->name('admin.laporan.delete-post');
+
+
+    Route::get('/siaran-notifikasi', [AdminNotifikasiController::class, 'index'])
         ->name('admin.siaran-notifikasi');
+
+    Route::post('/siaran-notifikasi', [AdminNotifikasiController::class, 'store'])
+        ->name('admin.siaran-notifikasi.store');
+
+    Route::post('/siaran-notifikasi/{id}/update', [AdminNotifikasiController::class, 'update'])
+        ->name('admin.siaran-notifikasi.update');
+
+    Route::post('/siaran-notifikasi/{id}/delete', [AdminNotifikasiController::class, 'destroy'])
+        ->name('admin.siaran-notifikasi.delete');
 
     // Setting Akun
     Route::get('/profil', [AdminProfilController::class, 'show'])->name('admin.profil');

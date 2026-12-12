@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class BookApiController extends Controller
 {
@@ -15,7 +16,7 @@ class BookApiController extends Controller
     public function index(Request $request): JsonResponse
     {
         $query = DB::table('buku')
-            ->where('status_validasi', 'valid');
+            ->whereIn('status_validasi', ['valid', 'disetujui']);
 
         if ($request->filled('genre') && $request->query('genre') !== 'All') {
             $query->where('genre', 'like', '%'.$request->query('genre').'%');
@@ -40,9 +41,17 @@ class BookApiController extends Controller
         $books = $query->orderByDesc('id_buku')->get();
         $data = $books->map(function (object $book): array {
             $isbn = preg_replace('/[^0-9Xx]/', '', (string) $book->isbn);
-            $coverUrl = $book->cover_url ?: ($book->cover ?: (
-                $isbn !== '' ? "https://covers.openlibrary.org/b/isbn/{$isbn}-M.jpg?default=false" : null
-            ));
+
+            if (! empty($book->cover)) {
+                $coverUrl = str_starts_with($book->cover, 'http')
+                    ? $book->cover
+                    : asset($book->cover);
+            } else {
+                $coverUrl = $isbn !== ''
+                    ? "https://covers.openlibrary.org/b/isbn/{$isbn}-M.jpg?default=false"
+                    : null;
+            }
+
             $averageRating = DB::table('review')
                 ->where('id_buku', $book->id_buku)
                 ->avg('rating');
@@ -58,6 +67,7 @@ class BookApiController extends Controller
                 'synopsis' => $book->synopsis ?? '',
                 'page' => $book->page ?? 0,
                 'isbn' => $book->isbn,
+                'cover' => $coverUrl,
                 'cover_url' => $coverUrl,
                 'rating' => $averageRating !== null ? round((float) $averageRating, 1) : 0.0,
             ];
@@ -125,19 +135,19 @@ class BookApiController extends Controller
     public function filterOptions()
     {
         $genres = DB::table('buku')
-            ->where('status_validasi', 'valid')
+            ->whereIn('status_validasi', ['valid', 'disetujui'])
             ->whereNotNull('genre')
             ->distinct()
             ->pluck('genre');
 
         $countries = DB::table('buku')
-            ->where('status_validasi', 'valid')
+            ->whereIn('status_validasi', ['valid', 'disetujui'])
             ->whereNotNull('country')
             ->distinct()
             ->pluck('country');
 
         $years = DB::table('buku')
-            ->where('status_validasi', 'valid')
+            ->whereIn('status_validasi', ['valid', 'disetujui'])
             ->whereNotNull('release_date')
             ->selectRaw('YEAR(release_date) as tahun')
             ->distinct()

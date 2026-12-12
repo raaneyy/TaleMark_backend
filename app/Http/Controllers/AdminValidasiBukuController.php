@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 
 class AdminValidasiBukuController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $kolomCover    = collect(['cover', 'sampul', 'image', 'gambar'])->first(fn ($c) => Schema::hasColumn('buku', $c));
         $kolomPenerbit = collect(['penerbit', 'publisher'])->first(fn ($c) => Schema::hasColumn('buku', $c));
@@ -53,19 +53,22 @@ class AdminValidasiBukuController extends Controller
                 : (!empty($b->page) ? $b->page . ' H' : 'Paperback');
 
             return [
-                'id'          => $b->id_buku,
-                'judul'       => $b->book_name ?? 'Tanpa Judul',
-                'penulis'     => $b->author ?? '-',
-                'kategori'    => $b->genre ?? 'Umum',
-                'penerbit'    => ($kolomPenerbit && !empty($b->{$kolomPenerbit})) ? $b->{$kolomPenerbit} : 'Katalog TaleMark',
-                'format'      => $formatLabel,
-                'sampul'      => ($kolomCover && !empty($b->{$kolomCover})) ? $b->{$kolomCover} : '',
-                'isbn'        => $b->isbn ?? '-',
-                'pengaju'     => $pengaju,
-                'tanggal'     => $tanggal,
-                'status'      => $statusUi,
-                'badge'       => $badge,
-                'is_approved' => $statusDb === 'disetujui',
+                'id'           => $b->id_buku,
+                'judul'        => $b->book_name ?? 'Tanpa Judul',
+                'penulis'      => $b->author ?? '-',
+                'kategori'     => $b->genre ?? 'Umum',
+                'penerbit'     => ($kolomPenerbit && !empty($b->{$kolomPenerbit})) ? $b->{$kolomPenerbit} : 'Katalog TaleMark',
+                'format'       => $formatLabel,
+                'halaman'      => $b->page ?? '',
+                'tahun_terbit' => !empty($b->release_date) ? Carbon::parse($b->release_date)->format('Y') : '',
+                'sinopsis'     => $b->synopsis ?? '',
+                'sampul'       => ($kolomCover && !empty($b->{$kolomCover})) ? $b->{$kolomCover} : '',
+                'isbn'         => $b->isbn ?? '-',
+                'pengaju'      => $pengaju,
+                'tanggal'      => $tanggal,
+                'status'       => $statusUi,
+                'badge'        => $badge,
+                'is_approved'  => $statusDb === 'disetujui',
             ];
         })->values()->all();
 
@@ -73,12 +76,24 @@ class AdminValidasiBukuController extends Controller
         $jumlahMenunggu  = collect($bukuPengajuan)->where('status', 'menunggu')->count();
         $jumlahDisetujui = collect($bukuPengajuan)->where('status', 'disetujui')->count();
 
+        // Jika halaman dibuka dengan ?edit=ID, siapkan data buku yang sedang diedit
+        $bukuEdit = null;
+        if ($request->filled('edit')) {
+            $bukuEdit = collect($bukuPengajuan)->firstWhere('id', (int) $request->query('edit'));
+        }
+
         return view('admin.validasi-buku', compact(
             'bukuPengajuan',
             'jumlahSemua',
             'jumlahMenunggu',
-            'jumlahDisetujui'
+            'jumlahDisetujui',
+            'bukuEdit'
         ));
+    }
+
+    public function edit($id)
+    {
+        return redirect()->route('admin.validasi-buku', ['edit' => $id]);
     }
 
     public function store(Request $request)
@@ -98,7 +113,6 @@ class AdminValidasiBukuController extends Controller
             'isbn.unique' => 'ISBN ini sudah terdaftar di katalog buku.',
         ]);
 
-        // Simpan file sampul ke public/images/books jika diunggah
         $pathSampul = null;
         if ($request->hasFile('sampul')) {
             if (!is_dir(public_path('images/books'))) {
@@ -121,13 +135,11 @@ class AdminValidasiBukuController extends Controller
             'status_validasi' => 'disetujui',
         ];
 
-        // Isi id_admin jika tersedia di session dan cocok di tabel admin
         $adminId = session('admin_id') ?? session('id_admin');
         if ($adminId && Schema::hasColumn('buku', 'id_admin')) {
             $dataInsert['id_admin'] = $adminId;
         }
 
-        // Isi kolom opsional jika ada di tabel buku
         $kolomCover = collect(['cover', 'sampul', 'image', 'gambar'])->first(fn ($c) => Schema::hasColumn('buku', $c));
         if ($kolomCover && $pathSampul) {
             $dataInsert[$kolomCover] = $pathSampul;
@@ -154,6 +166,95 @@ class AdminValidasiBukuController extends Controller
         return redirect()
             ->route('admin.validasi-buku')
             ->with('success', '“' . $request->judul . '” berhasil ditambahkan ke katalog.');
+    }
+
+    public function update(Request $request, $id)
+    {
+        $bukuLama = DB::table('buku')->where('id_buku', $id)->first();
+        if (!$bukuLama) {
+            return redirect()
+                ->route('admin.validasi-buku')
+                ->with('error', 'Data buku tidak ditemukan.');
+        }
+
+        $request->validate([
+            'judul'        => 'required|string|max:255',
+            'penulis'      => 'required|string|max:150',
+            'penerbit'     => 'required|string|max:120',
+            'isbn'         => 'required|string|max:20|unique:buku,isbn,' . $id . ',id_buku',
+            'kategori'     => 'required|string|max:100',
+            'format'       => 'required|string|max:50',
+            'halaman'      => 'nullable|integer|min:1|max:10000',
+            'tahun_terbit' => 'nullable|digits:4',
+            'sinopsis'     => 'nullable|string|max:1000',
+            'sampul'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'isbn.unique' => 'ISBN ini sudah digunakan oleh buku lain di katalog.',
+        ]);
+
+        $dataUpdate = [
+            'book_name'    => $request->judul,
+            'author'       => $request->penulis,
+            'isbn'         => $request->isbn,
+            'genre'        => $request->kategori,
+            'page'         => $request->halaman ?: null,
+            'release_date' => $request->tahun_terbit ? $request->tahun_terbit . '-01-01' : null,
+            'synopsis'     => $request->sinopsis ?: null,
+        ];
+
+        $kolomCover = collect(['cover', 'sampul', 'image', 'gambar'])->first(fn ($c) => Schema::hasColumn('buku', $c));
+        if ($kolomCover && $request->hasFile('sampul')) {
+            if (!is_dir(public_path('images/books'))) {
+                mkdir(public_path('images/books'), 0755, true);
+            }
+
+            // Hapus file cover lama jika ada
+            $coverLama = $bukuLama->{$kolomCover} ?? null;
+            if ($coverLama && file_exists(public_path($coverLama))) {
+                @unlink(public_path($coverLama));
+            }
+
+            $file = $request->file('sampul');
+            $namaFile = time() . '_' . Str::slug($request->judul) . '.' . $file->getClientOriginalExtension();
+            $file->move(public_path('images/books'), $namaFile);
+            $dataUpdate[$kolomCover] = 'images/books/' . $namaFile;
+        }
+
+        $kolomPenerbit = collect(['penerbit', 'publisher'])->first(fn ($c) => Schema::hasColumn('buku', $c));
+        if ($kolomPenerbit) {
+            $dataUpdate[$kolomPenerbit] = $request->penerbit;
+        }
+
+        if (Schema::hasColumn('buku', 'format')) {
+            $dataUpdate['format'] = $request->input('format');
+        }
+
+        if (Schema::hasColumn('buku', 'updated_at')) {
+            $dataUpdate['updated_at'] = now();
+        }
+
+        DB::table('buku')->where('id_buku', $id)->update($dataUpdate);
+
+        return redirect()
+            ->route('admin.validasi-buku')
+            ->with('success', 'Perubahan pada buku “' . $request->judul . '” berhasil disimpan.');
+    }
+
+    public function destroy($id)
+    {
+        $buku = DB::table('buku')->where('id_buku', $id)->first();
+        if ($buku) {
+            $kolomCover = collect(['cover', 'sampul', 'image', 'gambar'])->first(fn ($c) => Schema::hasColumn('buku', $c));
+            if ($kolomCover && !empty($buku->{$kolomCover}) && file_exists(public_path($buku->{$kolomCover}))) {
+                @unlink(public_path($buku->{$kolomCover}));
+            }
+
+            DB::table('buku')->where('id_buku', $id)->delete();
+        }
+
+        return redirect()
+            ->route('admin.validasi-buku')
+            ->with('success', 'Buku berhasil dihapus dari katalog.');
     }
 
     public function approve($id)
