@@ -170,7 +170,7 @@ class ReadingStatisticController extends Controller
 
     /**
      * Mengambil informasi streak membaca dari tabel `streak`
-     * dan aktivitas 7 hari terakhir dari `statistik_user` (page_total > 0).
+     * dan aktivitas 7 hari terakhir dari `statistik_user` (page_total >= target harian).
      *
      * @return array{current_streak: int, longest_streak: int, last_read_date: ?string, days_this_week: array<int, array{day: string, day_name: string, date: string, full_date: string, active: bool}>}
      */
@@ -228,7 +228,7 @@ class ReadingStatisticController extends Controller
                 'day_name' => $dayDate->locale('id')->isoFormat('dddd'),
                 'date' => $dayDate->format('j'),
                 'full_date' => $dayDateString,
-                'active' => ($pagesByDate[$dayDateString] ?? 0) > 0,
+                'active' => ($pagesByDate[$dayDateString] ?? 0) >= \App\Services\ReadingActivityRecorder::DAILY_TARGET,
             ];
         }
 
