@@ -51,4 +51,6 @@ Route::middleware('auth:sanctum')->group(function () {
     // Library pengguna
     Route::apiResource('library-books', LibraryBookController::class)
         ->parameters(['library-books' => 'libraryBook']);
+
+    Route::get('/reading-streak', [\App\Http\Controllers\Api\StreakController::class, 'show']);
 });

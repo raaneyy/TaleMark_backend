@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\DB;
 
 class ReadingActivityRecorder
 {
+    // Minimal halaman per hari supaya streak menyala
+    public const DAILY_TARGET = 3;
+
     /**
      * Mencatat aktivitas membaca pengguna ke tabel `statistik_user` dan `streak`.
      */
@@ -23,12 +26,12 @@ class ReadingActivityRecorder
             $today = $now->toDateString();
             $yesterday = $now->copy()->subDay()->toDateString();
 
-            $this->recordDailyStat($userId, $today, $pagesToAdd, $bookFinished);
-            $this->recordStreak($userId, $today, $yesterday, $now);
+            $pagesToday = $this->recordDailyStat($userId, $today, $pagesToAdd, $bookFinished);
+            $this->recordStreak($userId, $today, $yesterday, $now, $pagesToday);
         });
     }
 
-    private function recordDailyStat(int $userId, string $today, int $pagesToAdd, bool $bookFinished): void
+    private function recordDailyStat(int $userId, string $today, int $pagesToAdd, bool $bookFinished): int
     {
         $stat = DB::table('statistik_user')
             ->where('id_user', $userId)
@@ -39,14 +42,16 @@ class ReadingActivityRecorder
         $booksToAdd = $bookFinished ? 1 : 0;
 
         if ($stat !== null) {
+            $newTotal = (int) $stat->page_total + $pagesToAdd;
+
             DB::table('statistik_user')
                 ->where('id_statistik_user', $stat->id_statistik_user)
                 ->update([
-                    'page_total' => (int) $stat->page_total + $pagesToAdd,
+                    'page_total' => $newTotal,
                     'book_total' => (int) $stat->book_total + $booksToAdd,
                 ]);
 
-            return;
+            return $newTotal;
         }
 
         DB::table('statistik_user')->insert([
@@ -55,10 +60,17 @@ class ReadingActivityRecorder
             'book_total' => $booksToAdd,
             'date' => $today,
         ]);
+
+        return $pagesToAdd;
     }
 
-    private function recordStreak(int $userId, string $today, string $yesterday, Carbon $now): void
+    private function recordStreak(int $userId, string $today, string $yesterday, Carbon $now, int $pagesToday): void
     {
+        // Belum capai target halaman hari ini, streak tidak disentuh
+        if ($pagesToday < self::DAILY_TARGET) {
+            return;
+        }
+
         $streak = DB::table('streak')
             ->where('id_user', $userId)
             ->lockForUpdate()
