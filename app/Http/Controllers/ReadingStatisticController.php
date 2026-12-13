@@ -188,9 +188,18 @@ class ReadingStatisticController extends Controller
             ? Carbon::parse($streakRecord->last_read_date)->toDateString()
             : null;
 
-        // Streak hangus kalau terakhir baca sebelum kemarin
-        if ($lastReadDate === null || Carbon::parse($lastReadDate)->lt($now->copy()->subDay()->startOfDay())) {
+        // Streak mati kalau sudah MAX_MISSED_DAYS hari berturut-turut tidak menyala
+        if ($lastReadDate === null) {
             $currentStreak = 0;
+        } else {
+            $gapDays = (int) abs(
+                Carbon::parse($lastReadDate)->startOfDay()
+                    ->diffInDays($now->copy()->startOfDay())
+            );
+
+            if ($gapDays - 1 >= \App\Services\ReadingActivityRecorder::MAX_MISSED_DAYS) {
+                $currentStreak = 0;
+            }
         }
 
         $startDate = $now->copy()->subDays(6)->toDateString();

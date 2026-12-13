@@ -10,6 +10,9 @@ class ReadingActivityRecorder
     // Minimal halaman per hari supaya streak menyala
     public const DAILY_TARGET = 3;
 
+    // Streak mati kalau tidak menyala selama sekian hari berturut-turut
+    public const MAX_MISSED_DAYS = 5;
+
     /**
      * Mencatat aktivitas membaca pengguna ke tabel `statistik_user` dan `streak`.
      */
@@ -24,10 +27,9 @@ class ReadingActivityRecorder
         DB::transaction(function () use ($userId, $pagesToAdd, $bookFinished): void {
             $now = Carbon::now();
             $today = $now->toDateString();
-            $yesterday = $now->copy()->subDay()->toDateString();
 
             $pagesToday = $this->recordDailyStat($userId, $today, $pagesToAdd, $bookFinished);
-            $this->recordStreak($userId, $today, $yesterday, $now, $pagesToday);
+            $this->recordStreak($userId, $today, $now, $pagesToday);
         });
     }
 
@@ -64,7 +66,7 @@ class ReadingActivityRecorder
         return $pagesToAdd;
     }
 
-    private function recordStreak(int $userId, string $today, string $yesterday, Carbon $now, int $pagesToday): void
+    private function recordStreak(int $userId, string $today, Carbon $now, int $pagesToday): void
     {
         // Belum capai target halaman hari ini, streak tidak disentuh
         if ($pagesToday < self::DAILY_TARGET) {
@@ -95,11 +97,21 @@ class ReadingActivityRecorder
             : null;
 
         if ($lastReadDate === $today) {
+            // Hari ini sudah dihitung, jangan ditambah dua kali
             $currentStreak = (int) $streak->current_streak;
-        } elseif ($lastReadDate === $yesterday) {
-            $currentStreak = (int) $streak->current_streak + 1;
-        } else {
+        } elseif ($lastReadDate === null) {
             $currentStreak = 1;
+        } else {
+            // Jumlah hari yang terlewat di antara bacaan terakhir dan hari ini
+            $gapDays = (int) abs(
+                Carbon::parse($lastReadDate)->startOfDay()
+                    ->diffInDays(Carbon::parse($today)->startOfDay())
+            );
+            $missedDays = $gapDays - 1;
+
+            $currentStreak = $missedDays < self::MAX_MISSED_DAYS
+                ? (int) $streak->current_streak + 1
+                : 1;
         }
 
         $longestStreak = max((int) $streak->longest_streak, $currentStreak);

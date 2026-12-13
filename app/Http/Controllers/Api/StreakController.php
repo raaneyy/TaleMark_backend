@@ -23,7 +23,12 @@ class StreakController extends Controller
 
         $streak = Streak::where('id_user', $userId)->first();
         $last = $streak && $streak->last_read_date ? Carbon::parse($streak->last_read_date) : null;
-        $active = $last && $last->greaterThanOrEqualTo(Carbon::yesterday());
+
+        $active = false;
+        if ($last) {
+            $gapDays = (int) abs($last->copy()->startOfDay()->diffInDays(Carbon::today()));
+            $active = ($gapDays - 1) < ReadingActivityRecorder::MAX_MISSED_DAYS;
+        }
 
         return response()->json(['success' => true, 'data' => [
             'current_streak' => $streak && $active ? $streak->current_streak : 0,
