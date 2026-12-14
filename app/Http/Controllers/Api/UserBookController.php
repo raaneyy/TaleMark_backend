@@ -9,6 +9,7 @@ use App\Models\UserBook;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use stdClass;
 
 class UserBookController extends Controller
@@ -63,9 +64,22 @@ class UserBookController extends Controller
             $created = $existing === null;
 
             $totalPages = $existing?->total_pages ?: (int) ($buku->page ?? 0);
-            $currentPage = $validated['current_page'] ?? ($existing?->current_page ?? 0);
+            $currentPage = (int) ($validated['current_page'] ?? ($existing?->current_page ?? 0));
 
-            if ($status === UserBook::STATUS_SUDAH_DIBACA && $totalPages > 0 && ! array_key_exists('current_page', $validated)) {
+            if ($totalPages > 0
+                && array_key_exists('current_page', $validated)
+                && $validated['current_page'] !== null
+                && $validated['current_page'] > $totalPages) {
+                throw ValidationException::withMessages([
+                    'current_page' => ['Halaman saat ini tidak boleh melebihi total halaman buku.'],
+                ]);
+            }
+
+            if ($totalPages > 0) {
+                $currentPage = min($currentPage, $totalPages);
+            }
+
+            if ($status === UserBook::STATUS_SUDAH_DIBACA && $totalPages > 0) {
                 $currentPage = $totalPages;
             }
 
@@ -117,7 +131,8 @@ class UserBookController extends Controller
      */
     private function formatUserBook(UserBook $item): array
     {
-        $bookTotalPages = (int) ($item->buku?->page ?: $item->total_pages);
+        $totalPages = (int) ($item->total_pages ?: $item->buku?->page ?: 0);
+        $currentPage = (int) $item->current_page;
 
         return [
             'id' => $item->id,
@@ -125,8 +140,12 @@ class UserBookController extends Controller
             'book_id' => $item->book_id,
             'status' => $item->status,
             'status_label' => $item->statusLabel(),
-            'current_page' => $item->current_page,
-            'total_pages' => $item->total_pages,
+            'current_page' => $currentPage,
+            'last_page' => $currentPage,
+            'total_pages' => $totalPages,
+            'current_session_progress' => $totalPages > 0
+                ? round(min($currentPage, $totalPages) / $totalPages, 4)
+                : 0.0,
             'finished_at' => $item->finished_at?->toIso8601String(),
             'updated_at' => $item->updated_at?->toIso8601String(),
             'book' => $item->buku ? [
@@ -136,9 +155,9 @@ class UserBookController extends Controller
                 'penerbit' => $item->buku->publisher,
                 'isbn' => $item->buku->isbn,
                 'kategori' => $item->buku->genre,
-                'total_pages' => $bookTotalPages,
-                'page' => $bookTotalPages,
-                'halaman' => $bookTotalPages,
+                'total_pages' => $totalPages,
+                'page' => $totalPages,
+                'halaman' => $totalPages,
                 'status_validasi' => $item->buku->status_validasi,
             ] : null,
         ];

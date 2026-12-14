@@ -109,6 +109,79 @@ class UserBookStatusTest extends TestCase
             ->assertJsonPath('data.0.status', UserBook::STATUS_SUDAH_DIBACA);
     }
 
+    public function test_progres_sesi_mengembalikan_halaman_terakhir_dan_rasio_bacaan(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('talemark-mobile')->plainTextToken;
+        $buku = $this->createValidBook(['page' => 80]);
+
+        $response = $this->withToken($token)
+            ->putJson("/api/user/books/{$buku->id_buku}/status", [
+                'status' => UserBook::STATUS_SEDANG_DIBACA,
+                'current_page' => 20,
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.current_page', 20)
+            ->assertJsonPath('data.last_page', 20)
+            ->assertJsonPath('data.total_pages', 80)
+            ->assertJsonPath('data.current_session_progress', 0.25);
+
+        $this->assertDatabaseHas('user_books', [
+            'user_id' => $user->id,
+            'book_id' => $buku->id_buku,
+            'current_page' => 20,
+            'total_pages' => 80,
+        ]);
+    }
+
+    public function test_halaman_terakhir_tidak_boleh_melebihi_total_halaman_buku(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('talemark-mobile')->plainTextToken;
+        $buku = $this->createValidBook(['page' => 80]);
+
+        $response = $this->withToken($token)
+            ->putJson("/api/user/books/{$buku->id_buku}/status", [
+                'status' => UserBook::STATUS_SEDANG_DIBACA,
+                'current_page' => 81,
+            ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['current_page'])
+            ->assertJsonPath(
+                'errors.current_page.0',
+                'Halaman saat ini tidak boleh melebihi total halaman buku.',
+            );
+
+        $this->assertDatabaseCount('user_books', 0);
+    }
+
+    public function test_status_selesai_menetapkan_halaman_terakhir_dan_progres_penuh(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('talemark-mobile')->plainTextToken;
+        $buku = $this->createValidBook(['page' => 80]);
+
+        $response = $this->withToken($token)
+            ->putJson("/api/user/books/{$buku->id_buku}/status", [
+                'status' => UserBook::STATUS_SUDAH_DIBACA,
+                'current_page' => 20,
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.current_page', 80)
+            ->assertJsonPath('data.last_page', 80)
+            ->assertJsonPath('data.current_session_progress', 1);
+
+        $this->assertDatabaseHas('user_books', [
+            'user_id' => $user->id,
+            'book_id' => $buku->id_buku,
+            'current_page' => 80,
+            'total_pages' => 80,
+        ]);
+    }
+
     #[TestWith(['currently read', UserBook::STATUS_SEDANG_DIBACA])]
     #[TestWith(['read', UserBook::STATUS_SUDAH_DIBACA])]
     #[TestWith(['want to read', UserBook::STATUS_MAU_DIBACA])]
