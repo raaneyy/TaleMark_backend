@@ -46,11 +46,11 @@ class User extends Authenticatable
         ];
     }
 
-<<<<<<< HEAD
     public function libraryBooks(): HasMany
     {
         return $this->hasMany(LibraryBook::class);
-=======
+    }
+
     public function userBooks(): HasMany
     {
         return $this->hasMany(UserBook::class);
@@ -59,6 +59,5 @@ class User extends Authenticatable
     public function submittedBooks(): HasMany
     {
         return $this->hasMany(Buku::class, 'submitted_by_user_id');
->>>>>>> backend_tyanz
     }
 }

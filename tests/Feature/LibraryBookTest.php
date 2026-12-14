@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class LibraryBookTest extends TestCase
@@ -99,6 +100,45 @@ class LibraryBookTest extends TestCase
             'current_page' => 25,
             'cover_url' => 'https://covers.openlibrary.org/b/id/123-M.jpg',
         ]);
+    }
+
+    #[TestWith(['currently read', LibraryBook::STATUS_CURRENTLY_READING])]
+    #[TestWith(['read', LibraryBook::STATUS_FINISHED])]
+    #[TestWith(['want to read', LibraryBook::STATUS_WANT_TO_READ])]
+    public function test_library_accepts_english_statuses_and_returns_page_counts_in_details(
+        string $inputStatus,
+        string $expectedStatus,
+    ): void {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $response = $this->postJson('/api/library', [
+            'title' => 'Book status '.$expectedStatus,
+            'author' => 'Test Author',
+            'page' => 250,
+            'current_page' => 40,
+            'status' => $inputStatus,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.status', $expectedStatus)
+            ->assertJsonPath('data.total_pages', 250)
+            ->assertJsonPath('data.page', 250)
+            ->assertJsonPath('data.halaman', 250);
+
+        $libraryBookId = $response->json('data.id');
+
+        $this->getJson("/api/library/{$libraryBookId}")
+            ->assertOk()
+            ->assertJsonPath('data.status', $expectedStatus)
+            ->assertJsonPath('data.total_pages', 250)
+            ->assertJsonPath('data.page', 250)
+            ->assertJsonPath('data.halaman', 250);
+
+        $this->getJson('/api/library?'.http_build_query(['status' => $inputStatus]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', $expectedStatus);
     }
 
     public function test_user_can_upload_a_cover_image_for_a_library_book(): void

@@ -20,6 +20,8 @@ class LibraryBookController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $this->normalizeStatusInput($request);
+
         $validated = $request->validate([
             'status' => ['sometimes', 'string', Rule::in(LibraryBook::STATUSES)],
             'is_favorite' => ['sometimes', 'boolean'],
@@ -183,6 +185,19 @@ class LibraryBookController extends Controller
 
     private function validatedBookData(Request $request, ?LibraryBook $book = null): array
     {
+        $this->normalizeStatusInput($request);
+        $input = $request->all();
+
+        if (! array_key_exists('total_pages', $input)) {
+            foreach (['page', 'halaman', 'number_of_pages', 'number_of_pages_median'] as $pageField) {
+                if (array_key_exists($pageField, $input)) {
+                    $request->merge(['total_pages' => $input[$pageField]]);
+
+                    break;
+                }
+            }
+        }
+
         $openLibraryKeyRule = Rule::unique('library_books', 'open_library_key')
             ->where('user_id', $this->userId($request));
 
@@ -231,6 +246,21 @@ class LibraryBookController extends Controller
             'quotes.*.label' => ['required', 'string', 'max:100'],
             'quotes.*.text' => ['required', 'string', 'max:2000'],
         ]);
+    }
+
+    private function normalizeStatusInput(Request $request): void
+    {
+        $status = $request->input('status');
+
+        if (! is_string($status)) {
+            return;
+        }
+
+        $normalized = LibraryBook::normalizeStatus($status);
+
+        if ($normalized !== null) {
+            $request->merge(['status' => $normalized]);
+        }
     }
 
     private function normalizeGenres(array &$validated): void
@@ -307,6 +337,8 @@ class LibraryBookController extends Controller
             'publication_year' => $book->publication_year,
             'year' => $book->publication_year,
             'total_pages' => $book->total_pages,
+            'page' => $book->total_pages,
+            'halaman' => $book->total_pages,
             'current_page' => $book->current_page,
             'progress' => $book->total_pages > 0
                 ? round($book->current_page / $book->total_pages, 4)

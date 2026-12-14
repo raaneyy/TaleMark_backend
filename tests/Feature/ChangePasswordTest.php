@@ -23,6 +23,9 @@ class ChangePasswordTest extends TestCase
 
         $sanctumMigration = require database_path('migrations/2026_10_30_082711_create_personal_access_tokens_table.php');
         $sanctumMigration->up();
+
+        $statusAkunMigration = require database_path('migrations/2026_12_07_100000_add_status_akun_to_users_table.php');
+        $statusAkunMigration->up();
     }
 
     public function test_pengguna_belum_login_ditolak_dengan_http_401(): void

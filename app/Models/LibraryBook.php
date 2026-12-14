@@ -24,6 +24,20 @@ class LibraryBook extends Model
         self::STATUS_FINISHED,
     ];
 
+    public static function normalizeStatus(string $status): ?string
+    {
+        $normalized = strtolower(trim($status));
+        $normalized = preg_replace('/[\s\-()]+/', '_', $normalized);
+        $normalized = trim((string) $normalized, '_');
+
+        return match ($normalized) {
+            'sedang_dibaca', 'currently_read', 'currently_reading', 'reading' => self::STATUS_CURRENTLY_READING,
+            'sudah_selesai', 'sudah_dibaca', 'read', 'finished', 'completed' => self::STATUS_FINISHED,
+            'akan_dibaca_tbr', 'akan_dibaca', 'mau_dibaca', 'want_to_read', 'want_read', 'tbr' => self::STATUS_WANT_TO_READ,
+            default => null,
+        };
+    }
+
     protected $fillable = [
         'open_library_key',
         'isbn',

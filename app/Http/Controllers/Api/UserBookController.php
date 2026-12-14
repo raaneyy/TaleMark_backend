@@ -117,6 +117,8 @@ class UserBookController extends Controller
      */
     private function formatUserBook(UserBook $item): array
     {
+        $bookTotalPages = (int) ($item->buku?->page ?: $item->total_pages);
+
         return [
             'id' => $item->id,
             'user_id' => $item->user_id,
@@ -134,7 +136,9 @@ class UserBookController extends Controller
                 'penerbit' => $item->buku->publisher,
                 'isbn' => $item->buku->isbn,
                 'kategori' => $item->buku->genre,
-                'halaman' => $item->buku->page,
+                'total_pages' => $bookTotalPages,
+                'page' => $bookTotalPages,
+                'halaman' => $bookTotalPages,
                 'status_validasi' => $item->buku->status_validasi,
             ] : null,
         ];

@@ -19,6 +19,7 @@ class OpenLibraryService
      *         title: string,
      *         authors: list<string>,
      *         first_publish_year: ?int,
+     *         total_pages: int,
      *         cover_url: ?string,
      *         edition_count: ?int,
      *         isbn: list<string>
@@ -46,7 +47,7 @@ class OpenLibraryService
                     'q' => $query,
                     'page' => $page,
                     'limit' => $perPage,
-                    'fields' => 'key,title,author_name,first_publish_year,cover_i,edition_count,isbn',
+                    'fields' => 'key,title,author_name,first_publish_year,number_of_pages_median,cover_i,edition_count,isbn',
                 ])
                 ->throw()
                 ->json();
@@ -75,6 +76,9 @@ class OpenLibraryService
                     'first_publish_year' => is_numeric($book['first_publish_year'] ?? null)
                         ? (int) $book['first_publish_year']
                         : null,
+                    'total_pages' => is_numeric($book['number_of_pages_median'] ?? null)
+                        ? max(0, (int) $book['number_of_pages_median'])
+                        : 0,
                     'cover_url' => $coverId === null
                         ? null
                         : "https://covers.openlibrary.org/b/id/{$coverId}-M.jpg?default=false",

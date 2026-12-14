@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Models\UserBook;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class UserBookStatusTest extends TestCase
@@ -24,6 +25,7 @@ class UserBookStatusTest extends TestCase
 
         (require database_path('migrations/0001_01_01_000000_create_users_table.php'))->up();
         (require database_path('migrations/2026_10_30_082711_create_personal_access_tokens_table.php'))->up();
+        (require database_path('migrations/2026_12_07_100000_add_status_akun_to_users_table.php'))->up();
 
         Schema::create('user', function (Blueprint $table) {
             $table->increments('id_user');
@@ -105,6 +107,37 @@ class UserBookStatusTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.book_id', $buku->id_buku)
             ->assertJsonPath('data.0.status', UserBook::STATUS_SUDAH_DIBACA);
+    }
+
+    #[TestWith(['currently read', UserBook::STATUS_SEDANG_DIBACA])]
+    #[TestWith(['read', UserBook::STATUS_SUDAH_DIBACA])]
+    #[TestWith(['want to read', UserBook::STATUS_MAU_DIBACA])]
+    public function test_status_bahasa_inggris_dinormalisasi_dan_total_halaman_ditampilkan(
+        string $inputStatus,
+        string $expectedStatus,
+    ): void {
+        $user = User::factory()->create();
+        $token = $user->createToken('talemark-mobile')->plainTextToken;
+        $buku = $this->createValidBook(['page' => 320]);
+
+        $response = $this->withToken($token)
+            ->putJson("/api/user/books/{$buku->id_buku}/status", [
+                'status' => $inputStatus,
+                'current_page' => 125,
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.status', $expectedStatus)
+            ->assertJsonPath('data.total_pages', 320)
+            ->assertJsonPath('data.book.total_pages', 320)
+            ->assertJsonPath('data.book.page', 320)
+            ->assertJsonPath('data.book.halaman', 320);
+
+        $this->withToken($token)
+            ->getJson('/api/user/books?'.http_build_query(['status' => $inputStatus]))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.status', $expectedStatus);
     }
 
     public function test_status_pengguna_berbeda_terisolasi_dan_tidak_saling_memengaruhi(): void
