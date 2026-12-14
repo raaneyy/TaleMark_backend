@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 
 class BookApiController extends Controller
 {
@@ -40,7 +41,7 @@ class BookApiController extends Controller
         $books = $query->orderByDesc('id_buku')->get();
         $data = $books->map(function (object $book): array {
             $isbn = preg_replace('/[^0-9Xx]/', '', (string) $book->isbn);
-            $coverUrl = $book->cover_url ?: ($book->cover ?: (
+            $coverUrl = ($book->cover_url ?? null) ?: (($book->cover ?? null) ?: (
                 $isbn !== '' ? "https://covers.openlibrary.org/b/isbn/{$isbn}-M.jpg?default=false" : null
             ));
             $averageRating = DB::table('review')
