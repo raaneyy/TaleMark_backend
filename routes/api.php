@@ -4,7 +4,9 @@ use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BookApiController;
 use App\Http\Controllers\Api\BookSearchController;
 use App\Http\Controllers\Api\LibraryBookController;
+use App\Http\Controllers\Api\RecommendationController;
 use App\Http\Controllers\Api\ReviewApiController;
+use App\Http\Controllers\ReadingStatisticController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +40,13 @@ Route::middleware('auth:sanctum')->group(function () {
             'user' => $request->user(),
         ]);
     });
+
+    // Statistik membaca
+    Route::get('/reading-statistics', [ReadingStatisticController::class, 'index'])
+        ->name('api.reading-statistics');
+
+    // Rekomendasi buku
+    Route::get('/recommendations', [RecommendationController::class, 'index']);
 
     // Library pengguna
     Route::apiResource('library-books', LibraryBookController::class)
