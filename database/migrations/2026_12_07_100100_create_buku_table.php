@@ -6,40 +6,42 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
+        if (Schema::hasTable('buku')) {
+            return;
+        }
+
         Schema::create('buku', function (Blueprint $table) {
             $table->increments('id_buku');
-            $table->unsignedBigInteger('id_user')->nullable();
+            $table->unsignedInteger('id_user')->nullable();
+            $table->unsignedBigInteger('submitted_by_user_id')->nullable();
             $table->unsignedInteger('id_admin')->nullable();
-            $table->string('book_name');
-            $table->string('cover')->nullable();
+            $table->string('book_name', 255);
+            $table->string('publisher', 150)->nullable();
+            $table->string('cover', 255)->nullable();
             $table->text('synopsis')->nullable();
             $table->date('release_date')->nullable();
             $table->string('author', 150)->nullable();
             $table->unsignedInteger('page')->nullable();
             $table->string('country', 100)->nullable();
             $table->string('genre', 100)->nullable();
+            $table->string('format', 50)->nullable()->default('Paperback');
             $table->string('isbn', 20)->nullable()->unique('uq_buku_isbn');
             $table->enum('status_validasi', ['menunggu', 'valid', 'ditolak'])->default('menunggu');
+            $table->timestamps();
 
             $table->index(['genre', 'country', 'release_date'], 'idx_buku_filter');
 
-            $table->foreign('id_admin', 'fk_buku_admin')->references('id_admin')->on('admin')
-                ->nullOnDelete()->cascadeOnUpdate();
-            $table->foreign('id_user', 'fk_buku_user')->references('id')->on('users')
-                ->nullOnDelete()->cascadeOnUpdate();
+            $table->foreign('submitted_by_user_id', 'fk_buku_submitted_user')
+                ->references('id')
+                ->on('users')
+                ->nullOnDelete();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
-        Schema::dropIfExists('buku');
+        // The buku table is owned by the earlier schema migration.
     }
 };
