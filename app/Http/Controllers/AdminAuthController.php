@@ -23,6 +23,34 @@ class AdminAuthController extends Controller
             !$admin ||
             !Hash::check($credentials['password'], $admin->password)
         ) {
+            $rawEmail = (string) ($credentials['email'] ?? '');
+            $maskedEmail = null;
+            if ($rawEmail !== '' && str_contains($rawEmail, '@')) {
+                [$local, $domain] = explode('@', $rawEmail, 2);
+                $maskedEmail = substr($local, 0, 1) . '***@' . $domain;
+            }
+
+            DB::table('audit_logs')->insert([
+                'actor_id'     => null,
+                'actor_type'   => 'unknown_or_unverified',
+                'event_type'   => 'LOGIN_FAILED',
+                'action'       => 'LOGIN',
+                'object_type'  => 'admin',
+                'object_id'    => $admin ? (string) $admin->id_admin : null,
+                'route'        => $request->path(),
+                'method'       => $request->method(),
+                'result'       => 'FAILURE',
+                'status_code'  => 401,
+                'request_id'   => $request->header('X-Request-ID'),
+                'ip_address'   => $request->ip(),
+                'details'      => json_encode([
+                    'guard'        => 'admin_session',
+                    'reason'       => 'invalid_credentials',
+                    'masked_email' => $maskedEmail,
+                ]),
+                'created_at'   => now(),
+            ]);
+
             return back()
                 ->withInput($request->only('email'))
                 ->with('error', 'Email atau kata sandi salah.');
@@ -32,6 +60,26 @@ class AdminAuthController extends Controller
 
         $request->session()->put('admin_id', $admin->id_admin);
 
+        DB::table('audit_logs')->insert([
+            'actor_id'     => (string) $admin->id_admin,
+            'actor_type'   => 'admin',
+            'event_type'   => 'LOGIN_SUCCESS',
+            'action'       => 'LOGIN',
+            'object_type'  => 'admin',
+            'object_id'    => (string) $admin->id_admin,
+            'route'        => $request->path(),
+            'method'       => $request->method(),
+            'result'       => 'SUCCESS',
+            'status_code'  => 200,
+            'request_id'   => $request->header('X-Request-ID'),
+            'ip_address'   => $request->ip(),
+            'details'      => json_encode([
+                'guard'   => 'admin_session',
+                'channel' => 'talemark_admin_web',
+            ]),
+            'created_at'   => now(),
+        ]);
+
         return redirect()->route('admin.dashboard');
     }
 
@@ -39,7 +87,7 @@ class AdminAuthController extends Controller
     {
         // Hapus data session admin
         $request->session()->forget('admin_id');
-        
+
         // Invalidate session & regenerate CSRF token demi keamanan
         $request->session()->invalidate();
         $request->session()->regenerateToken();

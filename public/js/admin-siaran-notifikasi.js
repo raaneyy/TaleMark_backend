@@ -1,15 +1,11 @@
 /**
- * admin-siaran-notifikasi.js
- * Interaksi frontend untuk halaman Kelola Notifikasi (Siaran Notifikasi) TaleMark
- * Mengatur counter karakter, toggle jadwal pengiriman, validasi form, toast simulasi,
- * serta panel riwayat siaran (filter tab, gunakan lagi, batalkan jadwal, & entri baru).
+ * public/js/admin-siaran-notifikasi.js
+ * Interaksi frontend untuk halaman Kelola Notifikasi TaleMark (terhubung ke database)
  */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // ----------------------------------------------------------------------
-    // 1. Inisialisasi Elemen DOM Form & Notifikasi
-    // ----------------------------------------------------------------------
     const form = document.getElementById('formSiaranNotifikasi');
+    const formCardTitle = document.getElementById('formCardTitle');
     const inputJudul = document.getElementById('judul');
     const counterJudul = document.getElementById('counterJudul');
     const inputIsiPesan = document.getElementById('isi_pesan');
@@ -18,215 +14,161 @@ document.addEventListener('DOMContentLoaded', () => {
     const inputTanggal = document.getElementById('tanggal');
     const inputJam = document.getElementById('jam');
     const btnSubmitText = document.getElementById('btnSubmitText');
-    const toastContainer = document.getElementById('toastContainer');
+    const btnCancelEdit = document.getElementById('btnCancelEdit');
 
-    // Elemen pesan error
     const errorJudul = document.getElementById('errorJudul');
     const errorIsiPesan = document.getElementById('errorIsiPesan');
     const errorTanggal = document.getElementById('errorTanggal');
     const errorJam = document.getElementById('errorJam');
     const errorWaktu = document.getElementById('errorWaktu');
 
-    // Elemen Panel Riwayat Siaran
     const historyTabs = document.querySelectorAll('.history-tab-btn');
     const historyList = document.getElementById('broadcastHistoryList');
     const historyEmptyState = document.getElementById('historyEmptyState');
-    const btnAllHistory = document.getElementById('btnAllHistory');
+
+    let editingId = null;
+    const storeActionUrl = form ? (form.dataset.storeAction || '/admin/siaran-notifikasi') : '/admin/siaran-notifikasi';
 
     // ----------------------------------------------------------------------
-    // 2. Helper: Tanggal & Sanitasi
+    // 1. Toast Notifikasi IMK (Tengah Bawah, Hijau Berhasil / Merah Gagal)
+    // ----------------------------------------------------------------------
+    let toastTimer = null;
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+
+    window.showImkNotifToast = function (pesan, tipe = 'sukses') {
+        const t = document.getElementById('imkToast');
+        if (!t) return;
+
+        const isGagal = tipe === 'gagal';
+        t.classList.remove('imk-toast-sukses', 'imk-toast-gagal');
+        t.classList.add(isGagal ? 'imk-toast-gagal' : 'imk-toast-sukses');
+
+        const ikonSvg = isGagal
+            ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+            : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
+
+        const judulStatus = isGagal ? 'Gagal' : 'Berhasil';
+
+        t.innerHTML = `
+            <span class="imk-toast-icon" aria-hidden="true">${ikonSvg}</span>
+            <div class="imk-toast-body">
+                <strong class="imk-toast-title">${judulStatus}</strong>
+                <span class="imk-toast-msg">${esc(pesan)}</span>
+            </div>
+            <button type="button" class="imk-toast-close" aria-label="Tutup notifikasi">&times;</button>
+        `;
+
+        const closeBtn = t.querySelector('.imk-toast-close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => {
+                t.classList.remove('tampil');
+                clearTimeout(toastTimer);
+            });
+        }
+
+        t.classList.add('tampil');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove('tampil'), 4500);
+    };
+
+    // ----------------------------------------------------------------------
+    // 2. Helper Tanggal & Error
     // ----------------------------------------------------------------------
     function setMinDateToday() {
         const today = new Date();
         const yyyy = today.getFullYear();
         const mm = String(today.getMonth() + 1).padStart(2, '0');
         const dd = String(today.getDate()).padStart(2, '0');
-        if (inputTanggal) {
-            inputTanggal.min = `${yyyy}-${mm}-${dd}`;
+        if (inputTanggal) inputTanggal.min = `${yyyy}-${mm}-${dd}`;
+    }
+
+    function showError(inputEl, errorEl, message) {
+        if (inputEl) inputEl.classList.add('is-invalid');
+        if (errorEl) errorEl.textContent = message;
+    }
+
+    function clearError(inputEl, errorEl) {
+        if (inputEl) inputEl.classList.remove('is-invalid');
+        if (errorEl) errorEl.textContent = '';
+    }
+
+    function updateSubmitButtonLabel() {
+        if (!btnSubmitText) return;
+        const isScheduled = selectJadwal && selectJadwal.value === 'jadwalkan';
+        if (editingId) {
+            btnSubmitText.textContent = 'Simpan Perubahan Notifikasi';
+        } else {
+            btnSubmitText.textContent = isScheduled
+                ? 'Jadwalkan Notifikasi'
+                : 'Kirim Notifikasi Sekarang';
         }
     }
 
-    function formatScheduleDateTime(dateStr, timeStr) {
-        if (!dateStr) return timeStr || '';
-        const parts = dateStr.split('-');
-        if (parts.length !== 3) return `${dateStr}, ${timeStr}`;
-        const y = parts[0];
-        const m = parseInt(parts[1], 10);
-        const d = parseInt(parts[2], 10);
-        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-        const monthName = months[m - 1] || parts[1];
-        return `${d} ${monthName} ${y}, ${timeStr}`;
-    }
-
-    function escapeHtml(str) {
-        if (!str) return '';
-        const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
-    }
-
     // ----------------------------------------------------------------------
-    // 3. Interaksi Counter Karakter Judul (Maks. 60)
+    // 3. Counter Karakter Judul & Toggle Jadwal
     // ----------------------------------------------------------------------
     if (inputJudul) {
+        const syncCounter = () => {
+            const len = inputJudul.value.length;
+            counterJudul.textContent = len === 0 ? 'Maks. 60 Karakter' : `${len}/60 Karakter`;
+        };
+        syncCounter();
         inputJudul.addEventListener('input', () => {
-            const length = inputJudul.value.length;
-            if (length === 0) {
-                counterJudul.textContent = 'Maks. 60 Karakter';
-            } else {
-                counterJudul.textContent = `${length}/60 Karakter`;
-            }
+            syncCounter();
             clearError(inputJudul, errorJudul);
         });
     }
 
-    // ----------------------------------------------------------------------
-    // 4. Toggle Opsi Jadwal Pengiriman
-    // ----------------------------------------------------------------------
     function handleJadwalChange() {
         if (!selectJadwal || !scheduleFields) return;
-
         if (selectJadwal.value === 'jadwalkan') {
             scheduleFields.style.display = 'block';
             setMinDateToday();
-            if (btnSubmitText) {
-                btnSubmitText.textContent = 'Jadwalkan Siaran Notifikasi';
-            }
         } else {
             scheduleFields.style.display = 'none';
-            if (btnSubmitText) {
-                btnSubmitText.textContent = 'Kirim Siaran Notifikasi Sekarang';
-            }
-
-            // Bersihkan error jika kembali ke kirim sekarang
             clearError(inputTanggal, errorTanggal);
             clearError(inputJam, errorJam);
             if (errorWaktu) errorWaktu.textContent = '';
         }
+        updateSubmitButtonLabel();
     }
 
     if (selectJadwal) {
         selectJadwal.addEventListener('change', handleJadwalChange);
-        selectJadwal.addEventListener('input', handleJadwalChange);
     }
 
-    // ----------------------------------------------------------------------
-    // 5. Bersihkan Pesan Error Saat Pengguna Mengetik/Mengubah Nilai
-    // ----------------------------------------------------------------------
     if (inputIsiPesan) {
-        inputIsiPesan.addEventListener('input', () => {
-            clearError(inputIsiPesan, errorIsiPesan);
-        });
+        inputIsiPesan.addEventListener('input', () => clearError(inputIsiPesan, errorIsiPesan));
     }
-
     if (inputTanggal) {
         inputTanggal.addEventListener('input', () => {
             clearError(inputTanggal, errorTanggal);
             if (errorWaktu) errorWaktu.textContent = '';
-            if (inputJam) inputJam.classList.remove('is-invalid');
         });
     }
-
     if (inputJam) {
         inputJam.addEventListener('input', () => {
             clearError(inputJam, errorJam);
             if (errorWaktu) errorWaktu.textContent = '';
-            if (inputTanggal) inputTanggal.classList.remove('is-invalid');
-        });
-    }
-
-    function showError(inputEl, errorEl, message) {
-        if (inputEl) {
-            inputEl.classList.add('is-invalid');
-        }
-        if (errorEl) {
-            errorEl.textContent = message;
-        }
-    }
-
-    function clearError(inputEl, errorEl) {
-        if (inputEl) {
-            inputEl.classList.remove('is-invalid');
-        }
-        if (errorEl) {
-            errorEl.textContent = '';
-        }
-    }
-
-    // ----------------------------------------------------------------------
-    // 6. Tampilkan Notifikasi Toast
-    // ----------------------------------------------------------------------
-    function showToast(message) {
-        if (!toastContainer) return;
-
-        const toast = document.createElement('div');
-        toast.className = 'toast';
-        toast.textContent = message;
-
-        toastContainer.appendChild(toast);
-
-        // Animasi fade in & slide up
-        requestAnimationFrame(() => {
-            toast.classList.add('show');
-        });
-
-        // Hilang otomatis setelah 3 detik
-        setTimeout(() => {
-            toast.classList.remove('show');
-            setTimeout(() => {
-                toast.remove();
-            }, 300);
-        }, 3000);
-    }
-
-    // ----------------------------------------------------------------------
-    // 7. Reset Form Setelah Berhasil Kirim
-    // ----------------------------------------------------------------------
-    function resetForm() {
-        if (!form) return;
-        form.reset();
-        if (counterJudul) counterJudul.textContent = 'Maks. 60 Karakter';
-        if (scheduleFields) scheduleFields.style.display = 'none';
-        if (btnSubmitText) btnSubmitText.textContent = 'Kirim Siaran Notifikasi Sekarang';
-
-        // Bersihkan seluruh status error
-        [inputJudul, inputIsiPesan, selectJadwal, inputTanggal, inputJam].forEach((el) => {
-            if (el) el.classList.remove('is-invalid');
-        });
-        [errorJudul, errorIsiPesan, errorTanggal, errorJam, errorWaktu].forEach((el) => {
-            if (el) el.textContent = '';
         });
     }
 
     // ----------------------------------------------------------------------
-    // 8. Logika Panel Riwayat Siaran (Tab Filter, Gunakan Lagi, Batalkan)
+    // 4. Filter Tab Riwayat
     // ----------------------------------------------------------------------
-
-    // A. Filter Tab
     function applyHistoryFilter(filterValue) {
         if (!historyList) return;
-
         const items = historyList.querySelectorAll('.history-item');
-        let visibleCount = 0;
+        if (items.length === 0) return;
 
+        let visibleCount = 0;
         items.forEach((item) => {
             const itemStatus = item.getAttribute('data-status');
-            let isMatch = false;
-
-            if (filterValue === 'semua') {
-                isMatch = true;
-            } else if (filterValue === 'terkirim') {
-                isMatch = (itemStatus === 'terkirim');
-            } else if (filterValue === 'terjadwal') {
-                isMatch = (itemStatus === 'terjadwal');
-            }
-
-            if (isMatch) {
-                item.style.display = 'flex';
-                visibleCount++;
-            } else {
-                item.style.display = 'none';
-            }
+            const isMatch = (filterValue === 'semua') || (itemStatus === filterValue);
+            item.style.display = isMatch ? 'flex' : 'none';
+            if (isMatch) visibleCount++;
         });
 
         if (historyEmptyState) {
@@ -238,156 +180,143 @@ document.addEventListener('DOMContentLoaded', () => {
         tab.addEventListener('click', () => {
             historyTabs.forEach((t) => t.classList.remove('active'));
             tab.classList.add('active');
-            const filter = tab.getAttribute('data-filter') || 'semua';
-            applyHistoryFilter(filter);
+            applyHistoryFilter(tab.getAttribute('data-filter') || 'semua');
         });
     });
 
-    // B. Aksi "Gunakan Lagi"
-    function handleReuseBroadcast(item) {
-        if (!item || !inputJudul || !inputIsiPesan) return;
+    // ----------------------------------------------------------------------
+    // 5. Mode Edit & Batalkan Jadwal
+    // ----------------------------------------------------------------------
+    function exitEditMode() {
+        editingId = null;
+        if (form) {
+            form.reset();
+            form.action = storeActionUrl;
+        }
+        if (formCardTitle) formCardTitle.textContent = 'Form Pembuatan Notifikasi';
+        if (btnCancelEdit) btnCancelEdit.style.display = 'none';
+        if (counterJudul) counterJudul.textContent = 'Maks. 60 Karakter';
+        handleJadwalChange();
+    }
+
+    if (btnCancelEdit) {
+        btnCancelEdit.addEventListener('click', exitEditMode);
+    }
+
+    function enterEditMode(item) {
+        if (!item || !form) return;
+
+        editingId = item.getAttribute('data-id');
+        const status = item.getAttribute('data-status');
+        const tanggalRaw = item.getAttribute('data-tanggal') || '';
+        const jamRaw = item.getAttribute('data-jam') || '';
 
         const titleEl = item.querySelector('.history-item-title');
         const snippetEl = item.querySelector('.history-item-snippet');
 
-        const titleText = titleEl ? titleEl.textContent.trim() : '';
-        const bodyText = snippetEl ? (snippetEl.getAttribute('data-full-content') || snippetEl.textContent.trim()) : '';
+        inputJudul.value = titleEl ? titleEl.textContent.trim() : '';
+        inputIsiPesan.value = snippetEl
+            ? (snippetEl.getAttribute('data-full-content') || snippetEl.textContent.trim())
+            : '';
 
-        // Isi input form
-        inputJudul.value = titleText;
-        inputIsiPesan.value = bodyText;
-
-        // Perbarui penghitung karakter
-        const length = inputJudul.value.length;
         if (counterJudul) {
-            if (length === 0) {
-                counterJudul.textContent = 'Maks. 60 Karakter';
-            } else {
-                counterJudul.textContent = `${length}/60 Karakter`;
-            }
+            counterJudul.textContent = `${inputJudul.value.length}/60 Karakter`;
         }
+
+        if (status === 'terjadwal' && selectJadwal) {
+            selectJadwal.value = 'jadwalkan';
+            if (inputTanggal) inputTanggal.value = tanggalRaw;
+            if (inputJam) inputJam.value = jamRaw;
+        } else if (selectJadwal) {
+            selectJadwal.value = 'sekarang';
+        }
+
+        handleJadwalChange();
+
+        form.action = `/admin/siaran-notifikasi/${encodeURIComponent(editingId)}/update`;
+        if (formCardTitle) formCardTitle.textContent = 'Edit Notifikasi';
+        if (btnCancelEdit) btnCancelEdit.style.display = 'inline-block';
+        updateSubmitButtonLabel();
 
         clearError(inputJudul, errorJudul);
         clearError(inputIsiPesan, errorIsiPesan);
 
-        // Gulir halus ke form (terutama berguna saat tampilan satu kolom)
-        if (form) {
-            form.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-
-        // Pindahkan fokus ke input judul
-        setTimeout(() => {
-            inputJudul.focus();
-        }, 180);
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => inputJudul.focus(), 180);
     }
 
-    // C. Aksi "Batalkan" (khusus TERJADWAL)
-    function handleCancelBroadcast(btn, item) {
-        if (!item) return;
-        const broadcastId = btn.getAttribute('data-id') || item.getAttribute('data-id');
+    function submitDeleteScheduled(notifId) {
+        const csrfInput = form ? form.querySelector('input[name="_token"]') : document.querySelector('input[name="_token"]');
+        const token = csrfInput ? csrfInput.value : '';
 
-        // TODO: sambungkan ke route backend (id siaran: broadcastId) untuk membatalkan pengiriman terjadwal
+        const delForm = document.createElement('form');
+        delForm.method = 'POST';
+        delForm.action = `/admin/siaran-notifikasi/${encodeURIComponent(notifId)}/delete`;
 
-        // Ubah status item menjadi dibatalkan
-        item.setAttribute('data-status', 'dibatalkan');
-
-        // Ubah pill status menjadi DIBATALKAN (latar abu, teks #666)
-        const pill = item.querySelector('.history-status-pill');
-        if (pill) {
-            pill.className = 'history-status-pill pill-dibatalkan';
-            pill.textContent = 'DIBATALKAN';
+        if (token) {
+            const hiddenToken = document.createElement('input');
+            hiddenToken.type = 'hidden';
+            hiddenToken.name = '_token';
+            hiddenToken.value = token;
+            delForm.appendChild(hiddenToken);
         }
 
-        // Ganti keterangan jadwal menjadi "Dibatalkan"
-        const scheduledInfo = item.querySelector('.history-scheduled-info');
-        if (scheduledInfo) {
-            scheduledInfo.className = 'history-cancelled-info';
-            scheduledInfo.textContent = 'Dibatalkan';
-        }
-
-        // Sembunyikan/hapus tombol Batalkan
-        btn.remove();
-
-        // Tampilkan toast konfirmasi tanpa alert bawaan browser
-        showToast('Siaran terjadwal berhasil dibatalkan');
-
-        // Sinkronkan kembali dengan tab filter yang sedang aktif
-        const activeTab = document.querySelector('.history-tab-btn.active');
-        const activeFilter = activeTab ? activeTab.getAttribute('data-filter') : 'semua';
-        applyHistoryFilter(activeFilter);
+        document.body.appendChild(delForm);
+        delForm.submit();
     }
 
-    // D. Event Delegation untuk Tombol pada Item Riwayat
     if (historyList) {
         historyList.addEventListener('click', (e) => {
             const reuseBtn = e.target.closest('.btn-reuse');
             if (reuseBtn) {
                 const item = reuseBtn.closest('.history-item');
-                if (item) handleReuseBroadcast(item);
+                if (item) enterEditMode(item);
                 return;
             }
 
             const cancelBtn = e.target.closest('.btn-cancel-broadcast');
             if (cancelBtn) {
                 const item = cancelBtn.closest('.history-item');
-                if (item) handleCancelBroadcast(cancelBtn, item);
-                return;
+                const notifId = cancelBtn.getAttribute('data-id') || (item ? item.getAttribute('data-id') : '');
+                if (notifId) submitDeleteScheduled(notifId);
             }
         });
     }
 
-    // E. Tombol Footer Panel: Lihat Semua Riwayat
-    if (btnAllHistory) {
-        btnAllHistory.addEventListener('click', () => {
-            // TODO: hubungkan ke rute backend arsip riwayat siaran lengkap
-        });
-    }
-
     // ----------------------------------------------------------------------
-    // 9. Submit Form & Validasi di Sisi Browser
+    // 6. Validasi Saat Submit Form ke Backend
     // ----------------------------------------------------------------------
     if (form) {
         form.addEventListener('submit', (e) => {
-            // Cegah reload halaman default
-            e.preventDefault();
-
             let isValid = true;
 
-            // Validasi Judul
             if (!inputJudul.value.trim()) {
                 showError(inputJudul, errorJudul, 'Judul wajib diisi');
                 isValid = false;
             }
 
-            // Validasi Isi Pesan Editorial
             if (!inputIsiPesan.value.trim()) {
                 showError(inputIsiPesan, errorIsiPesan, 'Isi pesan wajib diisi');
                 isValid = false;
             }
 
-            // Validasi Mode Jadwal
             const isScheduled = selectJadwal.value === 'jadwalkan';
             if (isScheduled) {
-                let scheduleFieldMissing = false;
-
+                let missing = false;
                 if (!inputTanggal.value) {
                     showError(inputTanggal, errorTanggal, 'Tanggal wajib diisi');
                     isValid = false;
-                    scheduleFieldMissing = true;
+                    missing = true;
                 }
-
                 if (!inputJam.value) {
                     showError(inputJam, errorJam, 'Jam wajib diisi');
                     isValid = false;
-                    scheduleFieldMissing = true;
+                    missing = true;
                 }
 
-                // Jika tanggal dan jam sudah diisi, periksa apakah waktunya setelah sekarang
-                if (!scheduleFieldMissing) {
+                if (!missing) {
                     const selectedDateTime = new Date(`${inputTanggal.value}T${inputJam.value}`);
-                    const now = new Date();
-
-                    if (isNaN(selectedDateTime.getTime()) || selectedDateTime <= now) {
+                    if (isNaN(selectedDateTime.getTime()) || selectedDateTime <= new Date()) {
                         showError(null, errorWaktu, 'Waktu pengiriman harus setelah waktu sekarang');
                         inputTanggal.classList.add('is-invalid');
                         inputJam.classList.add('is-invalid');
@@ -396,81 +325,10 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
-            // Jika form tidak valid, hentikan proses
             if (!isValid) {
-                return;
+                e.preventDefault();
+                window.showImkNotifToast('Periksa kembali kolom formulir yang masih kosong atau tidak valid.', 'gagal');
             }
-
-            // Simpan data input sebelum form di-reset
-            const judulVal = inputJudul.value.trim();
-            const pesanVal = inputIsiPesan.value.trim();
-            const tanggalVal = inputTanggal.value;
-            const jamVal = inputJam.value;
-            const newBroadcastId = 'BRD-' + Date.now();
-
-            // TODO: sambungkan ke route backend (judul, isi pesan, jadwal, tanggal, jam)
-            if (isScheduled) {
-                showToast('Siaran notifikasi dijadwalkan (simulasi tampilan)');
-            } else {
-                showToast('Siaran notifikasi dikirim (simulasi tampilan)');
-            }
-
-            // Tambahkan item baru ke paling atas panel riwayat siaran
-            if (historyList) {
-                const newItem = document.createElement('div');
-                newItem.className = 'history-item';
-                newItem.setAttribute('data-id', newBroadcastId);
-
-                if (isScheduled) {
-                    newItem.setAttribute('data-status', 'terjadwal');
-                    const formattedDate = formatScheduleDateTime(tanggalVal, jamVal);
-
-                    newItem.innerHTML = `
-                        <div class="history-item-top">
-                            <span class="history-status-pill pill-terjadwal">TERJADWAL</span>
-                            <span class="history-item-time">Terjadwal</span>
-                        </div>
-                        <h3 class="history-item-title">${escapeHtml(judulVal)}</h3>
-                        <p class="history-item-snippet" data-full-content="${escapeHtml(pesanVal)}">${escapeHtml(pesanVal)}</p>
-                        <p class="history-scheduled-info">Dikirim pada ${escapeHtml(formattedDate)}</p>
-                        <div class="history-item-actions">
-                            <button type="button" class="btn-history-action btn-reuse" data-id="${newBroadcastId}">
-                                Edit
-                            </button>
-                            <button type="button" class="btn-history-action btn-cancel-broadcast" data-id="${newBroadcastId}">
-                                Batalkan
-                            </button>
-                        </div>
-                    `;
-                } else {
-                    newItem.setAttribute('data-status', 'terkirim');
-
-                    newItem.innerHTML = `
-                        <div class="history-item-top">
-                            <span class="history-status-pill pill-terkirim">TERKIRIM</span>
-                            <span class="history-item-time">Baru saja</span>
-                        </div>
-                        <h3 class="history-item-title">${escapeHtml(judulVal)}</h3>
-                        <p class="history-item-snippet" data-full-content="${escapeHtml(pesanVal)}">${escapeHtml(pesanVal)}</p>
-                        <p class="history-recent-info">Baru saja dikirim</p>
-                        <div class="history-item-actions">
-                            <button type="button" class="btn-history-action btn-reuse" data-id="${newBroadcastId}">
-                                Edit
-                            </button>
-                        </div>
-                    `;
-                }
-
-                historyList.prepend(newItem);
-
-                // Sinkronkan filter tab yang sedang aktif
-                const activeTab = document.querySelector('.history-tab-btn.active');
-                const activeFilter = activeTab ? activeTab.getAttribute('data-filter') : 'semua';
-                applyHistoryFilter(activeFilter);
-            }
-
-            // Kosongkan form setelah pengiriman berhasil disimulasikan
-            resetForm();
         });
     }
 });

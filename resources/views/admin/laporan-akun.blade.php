@@ -13,166 +13,6 @@
 
 @section('content')
 
-{{-- =============================================
-     DATA DUMMY — array lokal laporan akun & postingan
-     ============================================= --}}
-@php
-    $laporanAkun = [
-        [
-            'id'             => 'USR-9021',
-            'username'       => '@bot_promobuku_99',
-            'inisial'        => 'B',
-            'terdaftar'      => '2 hari lalu',
-            'pelapor_count'  => 14,
-            'alasan'         => 'Spam tautan affiliate ilegal di kolom komentar feed sastra',
-            'bukti'          => '45 komentar serupa terdeteksi dalam 1 jam secara paralel.',
-            'kategori'       => 'spam',
-            'status'         => 'baru',
-            'tingkat_risiko' => 'TINGGI',
-        ],
-        [
-            'id'             => 'USR-4412',
-            'username'       => '@pembaca_kasar',
-            'inisial'        => 'P',
-            'terdaftar'      => '3 bulan lalu',
-            'pelapor_count'  => 6,
-            'alasan'         => 'Komentar bernada pelecehan terhadap penulis di kolom ulasan buku',
-            'bukti'          => '8 komentar dengan ujaran kebencian ditandai oleh pembaca lain.',
-            'kategori'       => 'sara',
-            'status'         => 'baru',
-            'tingkat_risiko' => 'SEDANG',
-        ],
-        [
-            'id'             => 'USR-5120',
-            'username'       => '@komentar_iseng',
-            'inisial'        => 'K',
-            'terdaftar'      => '1 minggu lalu',
-            'pelapor_count'  => 3,
-            'alasan'         => 'Komentar promosi blog pribadi di ulasan buku non-fiksi',
-            'bukti'          => '4 komentar berulang di buku yang sama dalam waktu singkat.',
-            'kategori'       => 'spam',
-            'status'         => 'baru',
-            'tingkat_risiko' => 'RENDAH',
-        ],
-        [
-            'id'             => 'USR-7830',
-            'username'       => '@kutipan_ulang',
-            'inisial'        => 'K',
-            'terdaftar'      => '1 bulan lalu',
-            'pelapor_count'  => 2,
-            'alasan'         => 'Kutipan dibagikan berulang tanpa atribusi penulis asli',
-            'bukti'          => '3 kutipan duplikat diunggah dalam kurun waktu 15 menit.',
-            'kategori'       => 'spam',
-            'status'         => 'selesai',
-            'tindakan'       => 'WARNING',
-            'tanggal_ditutup'=> '21 Okt 2024, 14:05',
-            'ditangani_oleh' => 'Agus',
-        ],
-        [
-            'id'             => 'USR-3190',
-            'username'       => '@debat_resensi',
-            'inisial'        => 'D',
-            'terdaftar'      => '2 bulan lalu',
-            'pelapor_count'  => 1,
-            'alasan'         => 'Perdebatan tajam terkait analisis karakter tokoh novel di kolom ulasan buku',
-            'bukti'          => 'Komentar berupa adu argumen sastra biasa dan tidak memuat kata kasar atau SARA.',
-            'kategori'       => 'sara',
-            'status'         => 'selesai',
-            'tindakan'       => 'DIABAIKAN',
-            'tanggal_ditutup'=> '20 Okt 2024, 09:30',
-            'ditangani_oleh' => 'Dewi',
-        ],
-        [
-            'id'             => 'USR-6211',
-            'username'       => '@link_judi_slot',
-            'inisial'        => 'L',
-            'terdaftar'      => '5 hari lalu',
-            'pelapor_count'  => 42,
-            'alasan'         => 'Penyebaran tautan promosi judi online secara terorganisir di seluruh feed kutipan',
-            'bukti'          => 'Ditemukan lebih dari 60 komentar berantai dengan tautan domain terlarang.',
-            'kategori'       => 'spam',
-            'status'         => 'selesai',
-            'tindakan'       => 'BANNED',
-            'tanggal_ditutup'=> '19 Okt 2024, 16:15',
-            'ditangani_oleh' => 'Rian',
-        ],
-        [
-            'id'             => 'USR-5519',
-            'username'       => '@toko_buku_bajakan',
-            'inisial'        => 'T',
-            'terdaftar'      => '2 minggu lalu',
-            'pelapor_count'  => 23,
-            'alasan'         => 'Penyebaran tautan download PDF bajakan berbayar secara masif di forum sastra',
-            'bukti'          => '18 tautan unduhan ilegal disematkan berulang di berbagai ulasan buku best seller.',
-            'kategori'       => 'spam',
-            'status'         => 'banned',
-            'banned_until'   => '15 November 2026, 23:59 WIB',
-        ],
-        [
-            'id'             => 'USR-8204',
-            'username'       => '@ujaran_kebencian_99',
-            'inisial'        => 'U',
-            'terdaftar'      => '4 bulan lalu',
-            'pelapor_count'  => 31,
-            'alasan'         => 'Serangan personal, ujaran diskriminasi SARA terhadap penulis fiksi sejarah',
-            'bukti'          => '14 tangkapan layar komentar provokatif telah diverifikasi oleh tim kurator.',
-            'kategori'       => 'sara',
-            'status'         => 'banned',
-            'banned_until'   => '31 Desember 2026, 18:00 WIB',
-        ],
-        [
-            'id'             => 'USR-6731',
-            'username'       => '@kloning_resensi',
-            'inisial'        => 'K',
-            'terdaftar'      => '1 bulan lalu',
-            'pelapor_count'  => 11,
-            'alasan'         => 'Scraping dan plagiasi ulasan pembaca lain secara otomatis untuk manipulasi rating',
-            'bukti'          => '35 ulasan identik kata demi kata disalin dari kurator resmi TaleMark.',
-            'kategori'       => 'spam',
-            'status'         => 'banned',
-            'banned_until'   => '28 Oktober 2026, 12:00 WIB',
-        ],
-    ];
-
-    $laporanPostingan = [
-        [
-            'id'             => 'PST-1042',
-            'penulis'        => '@penulis_liar',
-            'inisial'        => 'P',
-            'waktu'          => '3 jam lalu',
-            'pelapor_count'  => 9,
-            'alasan'         => 'Postingan berisi tautan promosi judi online',
-            'cuplikan'       => 'Dapatkan bonus member baru 100% dan putaran gratis dengan mendaftar di situs resmi kami sekarang juga melalui link https://bit.ly/slot-gacor-promo...',
-            'kategori'       => 'spam',
-            'status'         => 'baru',
-            'tingkat_risiko' => 'TINGGI',
-        ],
-        [
-            'id'             => 'PST-1043',
-            'penulis'        => '@kutipan_kontroversial',
-            'inisial'        => 'K',
-            'waktu'          => '5 jam lalu',
-            'pelapor_count'  => 6,
-            'alasan'         => 'Konten SARA di kolom komentar postingan kutipan',
-            'cuplikan'       => 'Buku sastra sejarah ini sebenarnya hanya propaganda kaum tertentu yang berusaha mendiskreditkan kelompok etnis mayoritas di negeri kita...',
-            'kategori'       => 'sara',
-            'status'         => 'baru',
-            'tingkat_risiko' => 'SEDANG',
-        ],
-        [
-            'id'             => 'PST-1044',
-            'penulis'        => '@kutipan_bot_01',
-            'inisial'        => 'B',
-            'waktu'          => '1 hari lalu',
-            'pelapor_count'  => 3,
-            'alasan'         => 'Postingan duplikat berulang',
-            'cuplikan'       => 'Kutipan Pramoedya: “Kalian boleh maju dalam pelajaran, mungkin mencapai derajad tertinggi, tapi tanpa mencintai sastra, kalian hanya hewan yang pandai.”',
-            'kategori'       => 'spam',
-            'status'         => 'selesai',
-            'tingkat_risiko' => 'RENDAH',
-        ],
-    ];
-@endphp
 
 {{-- =============================================
      HEADER HALAMAN
@@ -192,18 +32,19 @@
     {{-- Kartu Pemilih 1: Laporan Akun --}}
     <button type="button" class="stat-card selector-card" id="tabLaporanAkun" role="tab" aria-selected="false" aria-controls="sectionLaporanAkun" tabindex="0">
         <span class="stat-card-label">LAPORAN AKUN</span>
-        <span class="stat-card-number">12</span>
+        <span class="stat-card-number">{{ $jumlahLaporanAkun ?? 0 }}</span>
         <h3 class="stat-card-title">Laporan Akun Membutuhkan Review</h3>
     </button>
 
     {{-- Kartu Pemilih 2: Laporan Postingan --}}
     <button type="button" class="stat-card selector-card" id="tabLaporanPostingan" role="tab" aria-selected="false" aria-controls="sectionLaporanPostingan" tabindex="0">
         <span class="stat-card-label">LAPORAN POSTINGAN</span>
-        <span class="stat-card-number">5</span>
+        <span class="stat-card-number">{{ $jumlahLaporanPostingan ?? 0 }}</span>
         <h3 class="stat-card-title">Laporan Postingan Membutuhkan Review</h3>
     </button>
 
 </div>
+
 
 {{-- =============================================
      BARIS FILTER (RATA KIRI, TEPAT DI BAWAH KARTU PEMILIH)
@@ -567,7 +408,8 @@
         <h2 class="ban-modal-title" id="banModalTitle">Banned Duration</h2>
 
         {{-- Form input tanggal dan jam --}}
-        <form class="ban-form" id="banForm" novalidate>
+        <form class="ban-form" id="banForm" method="POST" action="" novalidate>
+            @csrf
             <div class="ban-fields-grid" id="banFieldsGrid">
                 {{-- Kolom Date --}}
                 <div class="ban-field">
@@ -597,6 +439,7 @@
                 Simpan
             </button>
         </form>
+
     </div>
 </div>
 

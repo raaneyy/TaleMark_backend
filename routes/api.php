@@ -12,6 +12,9 @@ use App\Http\Controllers\Api\ReviewApiController;
 use App\Http\Controllers\Api\UserBookController;
 use App\Http\Controllers\ReadingStatisticController;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Controllers\LibraryController;
+use App\Http\Controllers\RoleAuditController;
+use App\Http\Controllers\UnauthorizedAuditController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -34,18 +37,12 @@ Route::get('/books/filters', [BookApiController::class, 'filterOptions']);
 //ulasan & penilaian buku (melihat daftar ulasan)
 Route::get('/books/{idBuku}/reviews', [ReviewApiController::class, 'index']);
 
-//endpoint yang membutuhkan token Sanctum
+// Endpoint yang membutuhkan token Sanctum
 Route::middleware('auth:sanctum')->group(function () {
-    // Statistik membaca
-    Route::get('/reading-statistics', [ReadingStatisticController::class, 'index'])
-        ->name('api.reading-statistics');
-
     // Rekomendasi buku
     Route::get('/recommendations', [RecommendationController::class, 'index']);
 
-    // Library pengguna
-    Route::apiResource('library-books', LibraryBookController::class)
-        ->parameters(['library-books' => 'libraryBook']);
+    // Alias library pengguna
     Route::apiResource('library', LibraryBookController::class)
         ->parameters(['library' => 'libraryBook']);
 });
@@ -67,15 +64,37 @@ Route::middleware([
             'user' => $request->user(),
         ]);
     });
-    //buku favorit pengguna
+
+    // Buku favorit pengguna
     Route::get('/favorites', [FavoriteApiController::class, 'index']);
     Route::post('/favorites/toggle', [FavoriteApiController::class, 'toggle']);
-    //simpan & hapus ulasan
+
+    // Simpan & hapus ulasan
     Route::post('/books/{idBuku}/reviews', [ReviewApiController::class, 'store']);
     Route::delete('/reviews/{idReview}', [ReviewApiController::class, 'destroy']);
-    // mengelola postinga di feed
+
+    // Mengelola postingan di feed
     Route::get('/posts', [PostApiController::class, 'index']);
     Route::post('/posts', [PostApiController::class, 'store']);
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);
+
+    // Statistik membaca (cukup satu kali di sini)
+    Route::get('/reading-statistics', [ReadingStatisticController::class, 'index'])
+        ->name('api.reading-statistics');
+
+    // Library pengguna (cukup satu kali di sini)
+    Route::apiResource('library-books', LibraryBookController::class)
+        ->parameters(['library-books' => 'libraryBook']);
 });
+
+// Audit DML library untuk Praktikum Tim (Nomor 3)
+Route::post('/audit-library', [LibraryController::class, 'store']);
+Route::put('/audit-library/{id}', [LibraryController::class, 'update']);
+Route::delete('/audit-library/{id}', [LibraryController::class, 'destroy']);
+
+// Audit perubahan role untuk Praktikum Tim (Nomor 4)
+Route::post('/audit-role-change', [RoleAuditController::class, 'store']);
+
+// Audit unauthorized action untuk Praktikum Tim (Nomor 5)
+Route::delete('/audit-restricted/users/{targetId}', [UnauthorizedAuditController::class, 'restrictedAction']);
