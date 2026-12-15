@@ -18,10 +18,24 @@ class AdminAuthController extends Controller
         $admin = DB::table('admin')
             ->where('email', $credentials['email'])
             ->first();
+        $isValidPassword = false;
+
+        if ($admin) {
+            if (str_starts_with((string) $admin->password, '$2y$')) {
+                $isValidPassword = Hash::check($credentials['password'], $admin->password);
+            } elseif (hash_equals((string) $admin->password, $credentials['password'])) {
+                $isValidPassword = true;
+
+                // Otomatis upgrade password plain-text ke Bcrypt
+                DB::table('admin')
+                    ->where('id_admin', $admin->id_admin)
+                    ->update(['password' => Hash::make($credentials['password'])]);
+            }
+        }
 
         if (
             !$admin ||
-            !Hash::check($credentials['password'], $admin->password)
+            !$isValidPassword
         ) {
             $rawEmail = (string) ($credentials['email'] ?? '');
             $maskedEmail = null;
