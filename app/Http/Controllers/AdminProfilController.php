@@ -84,6 +84,7 @@ class AdminProfilController extends Controller
             'nama'     => $data['nama'],
             'username' => $data['username'],
             'email'    => $data['email'],
+            
         ];
 
         // Ganti password (hanya jika diisi)

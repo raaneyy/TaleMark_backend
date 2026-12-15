@@ -446,7 +446,6 @@
             }
         }
     </style>
-
 @endsection
 
 {{-- Kolom pencarian di Topbar (sebelah kiri badge pengguna AGUS) --}}
@@ -457,7 +456,6 @@
             <circle cx="11" cy="11" r="7.5"></circle>
             <line x1="16.5" y1="16.5" x2="21.5" y2="21.5"></line>
         </svg>
-        {{-- TODO: sambungkan ke fitur pencarian global backend --}}
         <input type="text" placeholder="Cari ISBN, judul, kurator..." class="topbar-search-input" aria-label="Cari ISBN, judul, kurator">
     </div>
 @endsection
@@ -465,7 +463,6 @@
 @section('content')
 
 {{-- =============================================
-<<<<<<< HEAD
      DATA BUKU — dari AdminBukuController
      ============================================= --}}
 @php
@@ -484,15 +481,11 @@
 @endphp
 
 {{-- =============================================
-=======
->>>>>>> Backend_Agustina
      HEADER HALAMAN
      ============================================= --}}
 <div class="curation-header">
-    {{-- Judul besar serif --}}
     <h1 class="curation-title">Validasi &amp; Tambah Buku Manual</h1>
 
-    {{-- Tombol hitam: Kurasi Judul Baru (membuka pop-up tambah buku manual) --}}
     <button type="button" class="btn-kurasi" id="btnKurasiBaru">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -505,7 +498,6 @@
      BAR TAB DAN PENCARIAN
      ============================================= --}}
 <div class="filter-bar">
-    {{-- Grup tombol filter tab --}}
     <div class="tab-group" role="tablist" aria-label="Filter status pengajuan">
         <button type="button" class="tab-btn active" data-status="all" role="tab" aria-selected="true">
             <span>Semua</span>
@@ -523,7 +515,6 @@
         </button>
     </div>
 
-    {{-- Kolom pencarian judul --}}
     <div class="filter-search-box">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7.5"></circle>
@@ -549,6 +540,9 @@
 <div class="book-cards-list" id="bookCardsContainer">
 
     @foreach ($bukuPengajuan as $buku)
+        @php
+            $sampulKartu = $buku['sampul_url'] ?? (!empty($buku['sampul']) ? asset($buku['sampul']) : '');
+        @endphp
         <article class="book-card {{ $bukuBaruId == $buku['id'] ? 'tb-baru' : '' }}"
                  data-id="{{ $buku['id'] }}"
                  data-status="{{ $buku['status'] }}"
@@ -556,17 +550,13 @@
                  data-penulis="{{ $buku['penulis'] }}"
                  data-isbn="{{ $buku['isbn'] }}"
                  data-pengaju="{{ $buku['pengaju'] }}"
-<<<<<<< HEAD
-                 data-sampul="{{ $buku['sampul_url'] ?? '' }}">
-=======
                  data-penerbit="{{ $buku['penerbit'] ?? '' }}"
                  data-kategori="{{ $buku['kategori'] ?? '' }}"
                  data-format="{{ $buku['format'] ?? '' }}"
                  data-halaman="{{ $buku['halaman'] ?? '' }}"
                  data-tahun="{{ $buku['tahun_terbit'] ?? ($buku['tahun'] ?? '') }}"
                  data-sinopsis="{{ $buku['sinopsis'] ?? '' }}"
-                 data-sampul="{{ !empty($buku['sampul']) ? asset($buku['sampul']) : '' }}">
->>>>>>> Backend_Agustina
+                 data-sampul="{{ $sampulKartu }}">
 
             {{-- Checkbox seleksi kartu di kiri atas --}}
             <div class="card-select-wrapper">
@@ -575,35 +565,29 @@
 
             {{-- Kotak sampul buku 120x165px --}}
             <div class="book-cover book-cover-{{ $buku['id'] }}">
-                @if (!empty($buku['sampul_url']))
-                    {{-- Gambar sampul buku asli --}}
-                    <img src="{{ $buku['sampul_url'] }}" alt="Sampul {{ $buku['judul'] }}" class="book-cover-img">
+                @if (!empty($sampulKartu))
+                    <img src="{{ $sampulKartu }}" alt="Sampul {{ $buku['judul'] }}" class="book-cover-img">
                 @else
-                    {{-- Placeholder teks jika belum memiliki gambar --}}
                     <div class="cover-inner">
                         <span class="cover-mock-title">{{ $buku['judul'] }}</span>
                         <span class="cover-mock-deco"></span>
                     </div>
                 @endif
 
-                {{-- Chip format di dalam sampul pojok kiri bawah --}}
                 <span class="cover-chip">{{ $buku['format'] }}</span>
             </div>
 
             {{-- Kolom konten kanan --}}
             <div class="book-content">
 
-                {{-- Baris atas: Kategori • Penerbit & Badge Status --}}
                 <div class="book-meta-top">
                     <span class="book-category">{{ strtoupper($buku['kategori']) }} &bull; {{ strtoupper($buku['penerbit']) }}</span>
                     <span class="status-pill">{{ $buku['badge'] }}</span>
                 </div>
 
-                {{-- Judul buku & Penulis --}}
                 <h2 class="book-title">{{ $buku['judul'] }}</h2>
                 <p class="book-author">{{ $buku['penulis'] }}</p>
 
-                {{-- Kotak info abu muda 3 kolom --}}
                 <div class="book-info-box">
                     <div class="info-col">
                         <span class="info-label">ISBN-13</span>
@@ -621,7 +605,6 @@
 
                 {{-- Baris Aksi --}}
                 <div class="book-actions">
-                    {{-- Tombol Edit & Hapus (Edit membuka pop-up "Tambah Buku Manual" dalam mode edit) --}}
                     <div class="action-manage">
                         <button type="button" class="btn-manage btn-edit" aria-label="Edit buku {{ $buku['judul'] }}">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -640,10 +623,8 @@
                         </button>
                     </div>
 
-                    {{-- Tombol aksi di kanan --}}
                     <div class="action-right">
                         @if ($buku['is_approved'])
-                            {{-- Status buku yang telah disetujui --}}
                             <span class="text-approved">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="20 6 9 17 4 12"></polyline>
@@ -651,7 +632,6 @@
                                 Sudah ditambahkan ke katalog
                             </span>
                         @elseif ($buku['is_rejected'])
-                            {{-- Status pengajuan buku yang telah ditolak --}}
                             <span class="text-rejected">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <circle cx="12" cy="12" r="10"></circle>
@@ -661,12 +641,10 @@
                                 Pengajuan ditolak
                             </span>
                         @else
-                            {{-- TODO: sambungkan ke route backend untuk tolak pengajuan --}}
                             <button type="button" class="btn-reject">
                                 Tolak
                             </button>
 
-                            {{-- TODO: sambungkan ke route backend untuk setujui & tambah ke katalog --}}
                             <button type="button" class="btn-approve">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M8 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"></path>
@@ -681,19 +659,17 @@
                 </div>
 
             </div>
-            {{-- /book-content --}}
 
         </article>
     @endforeach
 
     {{-- Pesan saat tidak ada buku yang cocok dengan filter --}}
-    <div id="emptyState" class="empty-state" style="display: {{ $bukuPengajuan->isEmpty() ? 'block' : 'none' }}">
+    <div id="emptyState" class="empty-state" style="display: {{ empty($bukuPengajuan) ? 'block' : 'none' }}">
         <p class="empty-state-title">Tidak ada antrean buku</p>
         <p>Tidak ada entri pengajuan buku yang cocok dengan kriteria filter saat ini.</p>
     </div>
 
 </div>
-{{-- /book-cards-list --}}
 
 {{-- =============================================
      PAGINASI
@@ -715,7 +691,6 @@
 
     @if ($isPaginator && $bukuPengajuan->lastPage() >= 1)
         <div class="pagination-buttons">
-            {{-- Tombol panah kiri --}}
             @if ($bukuPengajuan->onFirstPage())
                 <button type="button" class="page-btn" aria-label="Halaman sebelumnya" disabled>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -738,7 +713,6 @@
                 @endif
             @endforeach
 
-            {{-- Tombol panah kanan --}}
             @if ($bukuPengajuan->hasMorePages())
                 <a href="{{ $bukuPengajuan->nextPageUrl() }}" class="page-btn" aria-label="Halaman berikutnya" style="text-decoration:none">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -760,17 +734,12 @@
 
 {{-- =============================================
      POP-UP & MODAL DIALOGS
-     Ditempatkan di section('modals') di luar admin-wrapper
-     agar selalu muncul 100% tepat di tengah layar penuh
      ============================================= --}}
 @section('modals')
 
-{{-- =============================================
-     POP-UP SETUJUI & TAMBAH KE KATALOG
-     ============================================= --}}
+{{-- POP-UP SETUJUI & TAMBAH KE KATALOG --}}
 <div class="book-modal-overlay" id="approveModalOverlay" role="dialog" aria-modal="true" aria-labelledby="approveModalTitle" aria-hidden="true">
     <div class="book-modal" id="approveModal" data-id="">
-        {{-- Tombol panah kembali di pojok kiri atas --}}
         <button type="button" class="book-modal-back" id="btnApproveBack" aria-label="Tutup pop-up persetujuan">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -778,14 +747,10 @@
             </svg>
         </button>
 
-        {{-- Judul serif di tengah atas --}}
         <h2 class="book-modal-title" id="approveModalTitle">Tambah ke Katalog</h2>
 
-        {{-- Ringkasan buku (sampul abu kecil, judul, penulis, ISBN, pengaju) --}}
         <div class="book-summary-box">
-            <div class="book-summary-cover" id="approveSummaryCover">
-                {{-- Diisi secara dinamis oleh JS --}}
-            </div>
+            <div class="book-summary-cover" id="approveSummaryCover"></div>
             <div class="book-summary-details">
                 <h3 class="book-summary-title" id="approveSummaryTitle">-</h3>
                 <p class="book-summary-author" id="approveSummaryAuthor">-</p>
@@ -812,16 +777,12 @@
                 </button>
             </div>
         </form>
-
     </div>
 </div>
 
-{{-- =============================================
-     POP-UP TOLAK PENGAJUAN
-     ============================================= --}}
+{{-- POP-UP TOLAK PENGAJUAN --}}
 <div class="book-modal-overlay" id="rejectModalOverlay" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle" aria-hidden="true">
     <div class="book-modal" id="rejectModal" data-id="">
-        {{-- Tombol panah kembali di pojok kiri atas --}}
         <button type="button" class="book-modal-back" id="btnRejectBack" aria-label="Tutup pop-up penolakan">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"></line>
@@ -829,10 +790,8 @@
             </svg>
         </button>
 
-        {{-- Judul serif di tengah atas --}}
         <h2 class="book-modal-title" id="rejectModalTitle">Tolak Pengajuan</h2>
 
-        {{-- Ringkasan singkat buku (judul dan pengaju) --}}
         <div class="book-summary-box book-summary-box--compact">
             <div class="book-summary-details">
                 <h3 class="book-summary-title" id="rejectSummaryTitle">-</h3>
@@ -842,7 +801,7 @@
             </div>
         </div>
 
-                <form class="book-modal-form" id="rejectForm" method="POST" action="" novalidate>
+        <form class="book-modal-form" id="rejectForm" method="POST" action="" novalidate>
             @csrf
             <div class="book-modal-field">
                 <label for="rejectReason" class="book-modal-label">Alasan Penolakan</label>
@@ -883,16 +842,12 @@
     <span class="toast-text" id="toastMessage"></span>
 </div>
 
-{{-- =============================================
-     POP-UP KURASI JUDUL BARU (TAMBAH BUKU MANUAL)
-     Muncul saat tombol "Kurasi Judul Baru" ditekan
-     ============================================= --}}
+{{-- POP-UP KURASI JUDUL BARU (TAMBAH / EDIT BUKU MANUAL) --}}
 <div class="tb-overlay" id="tambahBukuModal" {{ $adaErrorTambahBuku ? '' : 'hidden' }}>
     <div class="tb-backdrop" data-tutup-tambah></div>
 
     <div class="tb-dialog" role="dialog" aria-modal="true" aria-labelledby="tambahBukuTitle">
 
-        {{-- Tombol tutup --}}
         <button type="button" class="tb-close" data-tutup-tambah aria-label="Tutup pop-up tambah buku">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -903,13 +858,8 @@
         <h2 class="tb-title" id="tambahBukuTitle">Tambah Buku Manual</h2>
         <p class="tb-desc" id="tbDesc">Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda <span>*</span> wajib diisi.</p>
 
-<<<<<<< HEAD
-=======
-        {{-- TODO: ganti action ke route backend, misalnya {{ route('admin.buku.store') }} --}}
->>>>>>> Backend_Agustina
         <form id="formTambahBuku" action="{{ route('admin.buku.store') }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
-            {{-- Aktif hanya saat mode edit (spoofing method PUT) --}}
             <input type="hidden" name="_method" value="PUT" id="tbMethod" disabled>
 
             <div class="tb-grid">
@@ -1003,18 +953,13 @@
 
             <div class="tb-actions">
                 <button type="button" class="tb-btn tb-btn-batal" data-tutup-tambah>Batal</button>
-<<<<<<< HEAD
-                <button type="submit" class="tb-btn tb-btn-simpan" id="tbBtnSimpan">Simpan ke Katalog</button>
-=======
                 <button type="submit" class="tb-btn tb-btn-simpan" id="tbSimpan">Simpan ke Katalog</button>
             </div>
         </form>
     </div>
 </div>
 
-{{-- =============================================
-     POP-UP KONFIRMASI HAPUS BUKU
-     ============================================= --}}
+{{-- POP-UP KONFIRMASI HAPUS BUKU --}}
 <div class="tb-overlay tb-overlay-sm" id="hapusBukuModal" hidden>
     <div class="tb-backdrop" data-tutup-hapus></div>
 
@@ -1030,7 +975,6 @@
             <div class="tb-actions">
                 <button type="button" class="tb-btn tb-btn-batal" id="btnHapusBatal" data-tutup-hapus>Batal</button>
                 <button type="submit" class="tb-btn tb-btn-hapus">Ya, Hapus</button>
->>>>>>> Backend_Agustina
             </div>
         </form>
     </div>
@@ -1041,12 +985,10 @@
 
 @endsection
 
-
 {{-- Script JS khusus validasi buku --}}
 @section('scripts')
     <script src="{{ asset('js/admin-validasi-buku.js') }}?v={{ file_exists(public_path('js/admin-validasi-buku.js')) ? filemtime(public_path('js/admin-validasi-buku.js')) : time() }}"></script>
 
-    {{-- Script pop-up Kurasi Judul Baru (Tambah Buku Manual) --}}
     <script>
     document.addEventListener('DOMContentLoaded', function () {
         const modal   = document.getElementById('tambahBukuModal');
@@ -1059,8 +1001,8 @@
         const sampulHapus   = document.getElementById('tbSampulHapus');
         const isiPreviewAwal = sampulPreview.innerHTML;
         let sampulUrl = null;
-        let previewDasar = isiPreviewAwal;   // tampilan sampul awal (placeholder atau sampul lama saat edit)
-        let editId = null;                   // null = mode tambah, selain itu = id buku yang diedit
+        let previewDasar = isiPreviewAwal;
+        let editId = null;
 
         const kickerModal  = document.getElementById('tbKicker');
         const judulModal   = document.getElementById('tambahBukuTitle');
@@ -1070,16 +1012,20 @@
         const descTambah   = descModal.innerHTML;
         const actionTambah = form.getAttribute('action');
 
-        /* ---------- Buka & tutup ---------- */
-        // Isi dropdown; tambahkan opsi baru jika nilainya belum ada di daftar
+        function esc(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
         function isiSelect(sel, nilai) {
             if (!nilai) return;
             if (![...sel.options].some(o => o.value === nilai)) sel.add(new Option(nilai, nilai));
             sel.value = nilai;
         }
 
-        // buka()      -> mode TAMBAH (form kosong)
-        // buka(kartu) -> mode EDIT (form diisi data dari kartu buku)
         function buka(card) {
             const edit = !!card;
             form.reset();
@@ -1105,7 +1051,6 @@
             document.getElementById('tbSinopsisHitung').textContent = document.getElementById('tbSinopsis').value.length;
             resetSampul();
 
-            // Teks & tujuan form menyesuaikan mode
             kickerModal.textContent  = edit ? 'Edit Buku' : 'Kurasi Judul Baru';
             judulModal.textContent   = edit ? 'Edit Data Buku' : 'Tambah Buku Manual';
             descModal.innerHTML      = edit
@@ -1123,19 +1068,39 @@
             modal.querySelector('.tb-dialog').scrollTop = 0;
             setTimeout(() => document.getElementById('tbJudul').focus(), 50);
         }
+
         function tutup() {
             modal.hidden = true;
             document.body.classList.remove('tb-terbuka');
             tombol.focus();
         }
+
         tombol.addEventListener('click', () => buka());
         modal.querySelectorAll('[data-tutup-tambah]').forEach(el => el.addEventListener('click', tutup));
+
+        const hapusModal = document.getElementById('hapusBukuModal');
+        const hapusForm  = document.getElementById('formHapusBuku');
+
+        function bukaHapus(card) {
+            document.getElementById('hapusJudul').textContent = card.dataset.judul || '-';
+            hapusForm.action = '/admin/validasi-buku/' + encodeURIComponent(card.dataset.id) + '/delete';
+            hapusModal.hidden = false;
+            document.body.classList.add('tb-terbuka');
+            setTimeout(() => document.getElementById('btnHapusBatal').focus(), 50);
+        }
+
+        function tutupHapus() {
+            hapusModal.hidden = true;
+            document.body.classList.remove('tb-terbuka');
+        }
+
+        hapusModal.querySelectorAll('[data-tutup-hapus]').forEach(el => el.addEventListener('click', tutupHapus));
+
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             if (!modal.hidden) tutup();
             if (!hapusModal.hidden) tutupHapus();
         });
-
 
         /* ---------- Sampul ---------- */
         function resetSampul() {
@@ -1145,6 +1110,7 @@
             sampulPreview.innerHTML = previewDasar;
             sampulHapus.hidden = true;
         }
+
         sampulInput.addEventListener('change', () => {
             setError('sampul', '');
             const file = sampulInput.files[0];
@@ -1162,6 +1128,7 @@
             sampulPreview.innerHTML = '<img src="' + sampulUrl + '" alt="Pratinjau sampul">';
             sampulHapus.hidden = false;
         });
+
         sampulHapus.addEventListener('click', resetSampul);
 
         /* ---------- Hitung karakter sinopsis ---------- */
@@ -1178,13 +1145,11 @@
             if (f) f.classList.toggle('tb-invalid', !!pesan);
         }
 
-        // Hapus pesan error saat kolom diperbaiki
         form.querySelectorAll('.tb-field[data-field]').forEach(f => {
             f.addEventListener('input', () => setError(f.dataset.field, ''));
             f.addEventListener('change', () => setError(f.dataset.field, ''));
         });
 
-        // ISBN: hanya angka & tanda hubung
         const isbnInput = document.getElementById('tbIsbn');
         isbnInput.addEventListener('input', () => {
             isbnInput.value = isbnInput.value.replace(/[^0-9-]/g, '');
@@ -1223,25 +1188,15 @@
             return !pertamaSalah;
         }
 
-<<<<<<< HEAD
         /* ---------- Simpan ke backend ---------- */
-        const btnSimpan = document.getElementById('tbBtnSimpan');
         form.addEventListener('submit', (e) => {
             if (!validasi()) {
                 e.preventDefault();
                 return;
             }
-
-            if (btnSimpan) {
-                btnSimpan.disabled = true;
-                btnSimpan.textContent = 'Menyimpan...';
-=======
-
-         /* ---------- Simpan ---------- */
-        form.addEventListener('submit', (e) => {
-            if (!validasi()) {
-                e.preventDefault();
->>>>>>> Backend_Agustina
+            if (tombolSimpan) {
+                tombolSimpan.disabled = true;
+                tombolSimpan.textContent = 'Menyimpan...';
             }
         });
 
@@ -1255,7 +1210,6 @@
             timerToast = setTimeout(() => t.classList.remove('tampil'), 3200);
         }
 
-<<<<<<< HEAD
         if (!modal.hidden) {
             document.body.classList.add('tb-terbuka');
             const firstInvalid = form.querySelector('.tb-invalid .tb-input, .tb-invalid .tb-select, .tb-invalid .tb-textarea');
@@ -1269,66 +1223,17 @@
                 kartuBaru.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         @endif
-=======
-        @if ($errors->any())
-            buka();
-            tampilkanToast(@json($errors->first()));
-        @endif
 
-        @if (session('success'))
-            tampilkanToast(@json(session('success')));
-        @endif
-
+        /* ---------- Tombol Edit, Hapus, Setujui, & Tolak pada kartu ---------- */
         document.querySelectorAll('.book-card').forEach((card) => {
-    const id = card.dataset.id;
-    const btnApprove = card.querySelector('.btn-approve');
-    const btnReject  = card.querySelector('.btn-reject');
-
-    if (btnApprove) {
-        btnApprove.addEventListener('click', () => {
-            const f = document.getElementById('approveForm');
-            if (f && id) f.action = `/admin/validasi-buku/${id}/approve`;
-        });
-    }
-
-    if (btnReject) {
-        btnReject.addEventListener('click', () => {
-            const f = document.getElementById('rejectForm');
-            if (f && id) f.action = `/admin/validasi-buku/${id}/reject`;
-        });
-    }
-});
-
-               /* ---------- Hapus buku (pop-up konfirmasi) ---------- */
-        const hapusModal = document.getElementById('hapusBukuModal');
-        const hapusForm  = document.getElementById('formHapusBuku');
-
-        function bukaHapus(card) {
-            document.getElementById('hapusJudul').textContent = card.dataset.judul || '-';
-            hapusForm.action = '/admin/validasi-buku/' + encodeURIComponent(card.dataset.id) + '/delete';
-            hapusModal.hidden = false;
-            document.body.classList.add('tb-terbuka');
-            setTimeout(() => document.getElementById('btnHapusBatal').focus(), 50);
-        }
-        function tutupHapus() {
-            hapusModal.hidden = true;
-            document.body.classList.remove('tb-terbuka');
-        }
-        hapusModal.querySelectorAll('[data-tutup-hapus]').forEach(el => el.addEventListener('click', tutupHapus));
-
-        /* ---------- Tombol Edit & Hapus pada kartu ---------- */
-        document.querySelectorAll('.book-card').forEach((card) => {
-            const btnEdit  = card.querySelector('.btn-edit');
-            const btnHapus = card.querySelector('.btn-hapus');
-            if (btnEdit)  btnEdit.addEventListener('click', () => buka(card));
-            if (btnHapus) btnHapus.addEventListener('click', () => bukaHapus(card));
-        });
-
-        /* ---------- Aksi Setujui & Tolak ke Backend ---------- */
-        document.querySelectorAll('.book-card').forEach((card) => {
-            const id = card.dataset.id;
+            const id         = card.dataset.id;
+            const btnEdit    = card.querySelector('.btn-edit');
+            const btnHapus   = card.querySelector('.btn-hapus');
             const btnApprove = card.querySelector('.btn-approve');
             const btnReject  = card.querySelector('.btn-reject');
+
+            if (btnEdit)  btnEdit.addEventListener('click', () => buka(card));
+            if (btnHapus) btnHapus.addEventListener('click', () => bukaHapus(card));
 
             if (btnApprove && id) {
                 btnApprove.addEventListener('click', () => {
@@ -1351,8 +1256,6 @@
             const kartuEdit = document.querySelector(`.book-card[data-id="${CSS.escape(editParam)}"]`);
             if (kartuEdit) buka(kartuEdit);
         }
-
->>>>>>> Backend_Agustina
     });
     </script>
 @endsection
