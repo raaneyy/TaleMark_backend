@@ -5,9 +5,42 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 
 class AdminAuthController extends Controller
 {
+    /**
+     * Tambah data admin baru dengan password langsung di-hash.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'username' => ['required', 'string', 'max:50', 'regex:/^[A-Za-z0-9_.-]+$/', Rule::unique('admin', 'username')],
+            'nama'     => ['required', 'string', 'max:100'],
+            'email'    => ['required', 'email', 'max:150', Rule::unique('admin', 'email')],
+            'password' => ['required', 'string', 'min:8'],
+        ], [
+            'username.required' => 'Nama pengguna wajib diisi.',
+            'username.unique'   => 'Nama pengguna sudah digunakan.',
+            'nama.required'     => 'Nama lengkap wajib diisi.',
+            'email.required'    => 'Email wajib diisi.',
+            'email.email'       => 'Format email tidak valid.',
+            'email.unique'      => 'Email sudah terdaftar.',
+            'password.required' => 'Kata sandi wajib diisi.',
+            'password.min'      => 'Kata sandi minimal 8 karakter.',
+        ]);
+
+        $idAdminBaru = DB::table('admin')->insertGetId([
+            'username' => $validated['username'],
+            'nama'     => $validated['nama'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'foto'     => null,
+        ]);
+
+        return back()->with('success', "Admin baru (#{$idAdminBaru}) berhasil ditambahkan dengan kata sandi terenkripsi.");
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -26,7 +59,7 @@ class AdminAuthController extends Controller
             } elseif (hash_equals((string) $admin->password, $credentials['password'])) {
                 $isValidPassword = true;
 
-                // Otomatis upgrade password plain-text ke Bcrypt
+                // Otomatis upgrade password plain-text lama ke Bcrypt
                 DB::table('admin')
                     ->where('id_admin', $admin->id_admin)
                     ->update(['password' => Hash::make($credentials['password'])]);
