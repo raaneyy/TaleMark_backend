@@ -293,6 +293,7 @@ class LibraryBookController extends Controller
             'year' => $book->publication_year,
             'total_pages' => $book->total_pages,
             'current_page' => $book->current_page,
+            
             'progress' => $book->total_pages > 0
                 ? round($book->current_page / $book->total_pages, 4)
                 : 0.0,
