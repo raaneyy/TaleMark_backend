@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BookApiController;
 use App\Http\Controllers\Api\BookController;
 use App\Http\Controllers\Api\BookSearchController;
+use App\Http\Controllers\Api\CommentApiController;
 use App\Http\Controllers\Api\FavoriteApiController;
 use App\Http\Controllers\Api\LibraryBookController;
 use App\Http\Controllers\Api\PostApiController;
@@ -78,4 +79,12 @@ Route::middleware([
     Route::post('/posts', [PostApiController::class, 'store']);
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);
+    Route::post('/posts/{idPost}/like', [PostApiController::class, 'toggleLike']);
+    // komentar pada postingan
+    Route::get('/posts/{idPost}/comments', [CommentApiController::class, 'index']);
+    Route::post('/posts/{idPost}/comments', [CommentApiController::class, 'store']);
+    Route::post('/comments/{idKomentar}/reply', [CommentApiController::class, 'reply']);
+    Route::delete('/comments/{idKomentar}/reply/{replyIndex}', [CommentApiController::class, 'destroyReply']);
+    Route::post('/comments/{idKomentar}/like', [CommentApiController::class, 'toggleLike']);
+    Route::delete('/comments/{idKomentar}', [CommentApiController::class, 'destroy']);
 });

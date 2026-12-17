@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -14,6 +15,37 @@ class PostApiController extends Controller
             'success' => false,
             'message' => 'Akun pengguna tidak aktif atau diblokir.',
         ], 403);
+    }
+
+    private function formatTimeAgo($timestamp)
+    {
+        if (empty($timestamp)) {
+            return 'Baru saja';
+        }
+        try {
+            $waktu = Carbon::parse($timestamp);
+            $selisihDetik = max(0, now()->timestamp - $waktu->timestamp);
+
+            if ($selisihDetik < 60) {
+                return 'Baru saja';
+            }
+            if ($selisihDetik < 3600) {
+                return floor($selisihDetik / 60) . ' menit lalu';
+            }
+            if ($selisihDetik < 86400) {
+                return floor($selisihDetik / 3600) . ' jam lalu';
+            }
+            $hari = (int) floor($selisihDetik / 86400);
+            if ($hari === 1) {
+                return 'Kemarin';
+            }
+            if ($hari < 7) {
+                return $hari . ' hari lalu';
+            }
+            return $waktu->format('d M Y');
+        } catch (\Throwable $e) {
+            return 'Baru saja';
+        }
     }
 
     // Daftar unggahan: semua yang 'public' + yang 'privat' milik sendiri
@@ -42,6 +74,7 @@ class PostApiController extends Controller
                 'post.created_at',
                 'post.update_at',
                 'users.name as author_name',
+                'users.username as author_username',
                 'users.email as author_email',
                 'kutipan.isi_kutipan',
                 'buku.book_name',
@@ -49,11 +82,56 @@ class PostApiController extends Controller
             )
             ->get();
 
+        // Hitung total komentar utama + seluruh balasan (reply) untuk setiap postingan
+        $commentCounts = [];
+        $allComments = DB::table('komentar')
+            ->select('id_post', 'reply')
+            ->get();
+
+        foreach ($allComments as $c) {
+            $jumlah = 1; // Hitung 1 untuk komentar utama
+
+            // Jika kolom reply ada isinya, hitung tiap baris balasan yang tidak kosong
+            $replyText = trim((string) ($c->reply ?? ''));
+            if ($replyText !== '') {
+                $lines = preg_split("/\r\n|\n|\r/", $replyText);
+                foreach ($lines as $line) {
+                    if (trim($line) !== '') {
+                        $jumlah++;
+                    }
+                }
+            }
+
+            $commentCounts[$c->id_post] = ($commentCounts[$c->id_post] ?? 0) + $jumlah;
+        }
+
+        // Ambil jumlah suka dan status suka user login untuk semua postingan sekaligus
+        $postIds = $posts->pluck('id_post')->all();
+        $likeCounts = [];
+        $myLikes = [];
+
+        if (!empty($postIds)) {
+            $allLikes = DB::table('post_user_likes')
+                ->whereIn('id_post', $postIds)
+                ->select('id_post', 'id_user')
+                ->get();
+
+            foreach ($allLikes as $lk) {
+                $likeCounts[$lk->id_post] = ($likeCounts[$lk->id_post] ?? 0) + 1;
+                if ((int) $lk->id_user === (int) $user->id) {
+                    $myLikes[$lk->id_post] = true;
+                }
+            }
+        }
+
         $hasil = [];
         foreach ($posts as $item) {
-            // Handle sederhana dari depan email (nopal@gmail.com -> @nopal)
-            $emailParts = explode('@', (string) $item->author_email);
-            $handle = '@' . ($emailParts[0] ?? 'reader');
+            if (!empty($item->author_username)) {
+                $handle = '@' . $item->author_username;
+            } else {
+                $emailParts = explode('@', (string) $item->author_email);
+                $handle = '@' . ($emailParts[0] ?? 'reader');
+            }
 
             $hasil[] = [
                 'id_post' => (int) $item->id_post,
@@ -62,12 +140,16 @@ class PostApiController extends Controller
                 'post_status' => $item->post_status,
                 'caption' => $item->caption ?? '',
                 'created_at' => $item->created_at,
+                'time_ago' => $this->formatTimeAgo($item->created_at),
                 'update_at' => $item->update_at,
                 'author_name' => $item->author_name ?? 'Pengguna',
                 'author_handle' => $handle,
                 'isi_kutipan' => $item->isi_kutipan,
                 'book_name' => $item->book_name,
                 'book_author' => $item->book_author,
+                'comments_count' => (int) ($commentCounts[$item->id_post] ?? 0),
+                'likes_count' => (int) ($likeCounts[$item->id_post] ?? 0),
+                'is_liked' => isset($myLikes[$item->id_post]),
                 'is_owner' => ((int) $item->id_user === (int) $user->id),
             ];
         }
@@ -187,4 +269,55 @@ class PostApiController extends Controller
             'message' => 'Unggahan berhasil dihapus.',
         ]);
     }
+
+    // Toggle suka / batal suka pada postingan utama
+    public function toggleLike(Request $request, $idPost)
+    {
+     $user = $request->user();
+     if (($user->status_akun ?? 'aktif') !== 'aktif') {
+         return $this->blockedResponse();
+     }
+
+     $post = DB::table('post')->where('id_post', $idPost)->first();
+     if (!$post) {
+         return response()->json([
+             'success' => false,
+             'message' => 'Unggahan tidak ditemukan.',
+         ], 404);
+     }
+
+     if ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id) {
+         return response()->json([
+             'success' => false,
+             'message' => 'Kamu tidak memiliki izin menyukai unggahan ini.',
+         ], 403);
+     }
+
+     $existing = DB::table('post_user_likes')
+         ->where('id_post', $idPost)
+         ->where('id_user', $user->id)
+         ->first();
+
+     if ($existing) {
+         DB::table('post_user_likes')->where('id', $existing->id)->delete();
+         $liked = false;
+     } else {
+         DB::table('post_user_likes')->insert([
+             'id_post' => (int) $idPost,
+             'id_user' => $user->id,
+             'created_at' => now(),
+         ]);
+         $liked = true;
+     }
+
+     $totalLikes = DB::table('post_user_likes')
+         ->where('id_post', $idPost)
+         ->count();
+
+     return response()->json([
+         'success' => true,
+         'liked' => $liked,
+         'likes_count' => (int) $totalLikes,
+     ]);
+ }
 }
