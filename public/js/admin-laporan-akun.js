@@ -1,27 +1,22 @@
 /**
  * public/js/admin-laporan-akun.js
  * Logika frontend untuk halaman Laporan Akun & Tinjau Komunitas TaleMark
- * Mengelola kartu pemilih (Laporan Akun & Postingan), filter status,
- * pop-up Banned (dengan checkbox permanen), Kasih Warning, Buka Blokir, dan Toast notifikasi.
  */
 
 document.addEventListener('DOMContentLoaded', () => {
     // --------------------------------------------------------------------------
     // 1. Elemen DOM Utama
     // --------------------------------------------------------------------------
-    // Dua kartu pemilih
     const tabLaporanAkun = document.getElementById('tabLaporanAkun');
     const tabLaporanPostingan = document.getElementById('tabLaporanPostingan');
     const sectionLaporanAkun = document.getElementById('sectionLaporanAkun');
     const sectionLaporanPostingan = document.getElementById('sectionLaporanPostingan');
 
-    // Filter status & pesan kosong
     const selectStatus = document.getElementById('selectStatus');
-    const selectUrutan = document.getElementById('selectUrutan');
+    const selectRisiko = document.getElementById('selectRisiko');
     const selectKanal = document.getElementById('selectKanal');
     const emptyState = document.getElementById('reportEmptyState');
 
-    // Bar filter, paginasi, & filter kategori (akun / postingan)
     const filterBar = document.getElementById('reportFilterBar');
     const reportFooter = document.getElementById('reportFooter');
     const filterKategoriAkun = document.getElementById('filterKategoriAkun');
@@ -29,29 +24,47 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectKategoriAkun = document.getElementById('selectKategoriAkun');
     const selectKategoriPostingan = document.getElementById('selectKategoriPostingan');
 
-    // Toast Notifikasi
-    const toastNotification = document.getElementById('toastNotification');
-    const toastMessage = document.getElementById('toastMessage');
-    let toastTimeout = null;
+    // Helper kirim request POST + CSRF ke Laravel
+    const getBaseUrl = () => (window.LAPORAN_CONFIG && window.LAPORAN_CONFIG.baseUrl)
+        ? window.LAPORAN_CONFIG.baseUrl
+        : '/admin/laporan-akun';
 
-    /**
-     * Tampilkan notifikasi toast di pojok kanan atas
-     * @param {string} message
-     */
-    const showToast = (message) => {
-        if (!toastNotification || !toastMessage) return;
-        toastMessage.textContent = message;
-        toastNotification.classList.add('is-visible');
-
-        if (toastTimeout) {
-            clearTimeout(toastTimeout);
+    const getCsrfToken = () => {
+        if (window.LAPORAN_CONFIG && window.LAPORAN_CONFIG.csrfToken) {
+            return window.LAPORAN_CONFIG.csrfToken;
         }
-        toastTimeout = setTimeout(() => {
-            toastNotification.classList.remove('is-visible');
-        }, 3200);
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfInput = document.querySelector('input[name="_token"]');
+        return csrfMeta ? csrfMeta.getAttribute('content') : (csrfInput ? csrfInput.value : '');
     };
 
-    // Elemen Pop-up Banned Duration (dengan checkbox permanen)
+    const submitPostAction = (actionUrl, extraFields = {}) => {
+        const token = getCsrfToken();
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = actionUrl;
+
+        if (token) {
+            const tokenField = document.createElement('input');
+            tokenField.type = 'hidden';
+            tokenField.name = '_token';
+            tokenField.value = token;
+            form.appendChild(tokenField);
+        }
+
+        Object.entries(extraFields).forEach(([key, val]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = val;
+            form.appendChild(input);
+        });
+
+        document.body.appendChild(form);
+        form.submit();
+    };
+
+    // Elemen Pop-up Banned Duration
     const banOverlay = document.getElementById('banOverlay');
     const banModal = document.getElementById('banModal');
     const btnBanBack = document.getElementById('btnBanBack');
@@ -82,48 +95,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const warnMessageError = document.getElementById('warnMessageError');
 
     // --------------------------------------------------------------------------
-    // 2. Pemfilteran Kartu Berdasarkan Status
+    // 2. Fungsi Filter Kartu (Status, Kategori, dan Tingkat Risiko)
     // --------------------------------------------------------------------------
     const applyStatusFilter = () => {
         const isAkunActive = tabLaporanAkun && tabLaporanAkun.classList.contains('is-active');
-        const isPostinganActive = tabLaporanPostingan && tabLaporanPostingan.classList.contains('is-active');
+        const isPostActive = tabLaporanPostingan && tabLaporanPostingan.classList.contains('is-active');
+        const activeContainer = isAkunActive ? sectionLaporanAkun : (isPostActive ? sectionLaporanPostingan : null);
 
-        // Belum ada kartu yang diklik: sembunyikan semua data, filter, & paginasi
-        if (!isAkunActive && !isPostinganActive) {
-            if (sectionLaporanAkun) sectionLaporanAkun.style.display = 'none';
-            if (sectionLaporanPostingan) sectionLaporanPostingan.style.display = 'none';
-            if (filterBar) filterBar.style.display = 'none';
-            if (reportFooter) reportFooter.style.display = 'none';
-            if (emptyState) emptyState.style.display = 'none';
-            return;
-        }
-
-        if (filterBar) filterBar.style.display = '';
-        if (reportFooter) reportFooter.style.display = '';
-
-        // Tampilkan dropdown kategori sesuai jenis laporan yang aktif
-        if (filterKategoriAkun) filterKategoriAkun.style.display = isAkunActive ? '' : 'none';
-        if (filterKategoriPostingan) filterKategoriPostingan.style.display = isAkunActive ? 'none' : '';
-
-        const activeContainer = isAkunActive ? sectionLaporanAkun : sectionLaporanPostingan;
-        const inactiveContainer = isAkunActive ? sectionLaporanPostingan : sectionLaporanAkun;
-
-        if (inactiveContainer) {
-            inactiveContainer.style.display = 'none';
-        }
-        if (activeContainer) {
-            activeContainer.style.display = 'flex';
-        }
+        if (!activeContainer) return;
 
         const selectedValue = selectStatus ? selectStatus.value : 'semua';
         const activeKategoriSelect = isAkunActive ? selectKategoriAkun : selectKategoriPostingan;
         const selectedKategori = activeKategoriSelect ? activeKategoriSelect.value : 'semua';
-        const cards = activeContainer ? activeContainer.querySelectorAll('.report-card') : [];
+        const selectedRisiko = selectRisiko ? selectRisiko.value.toUpperCase() : 'SEMUA';
+
+        const cards = activeContainer.querySelectorAll('.report-card');
         let visibleCount = 0;
 
         cards.forEach(card => {
             const cardStatus = card.getAttribute('data-status');
             const cardKategori = card.getAttribute('data-kategori');
+            const cardRisiko = (card.getAttribute('data-risiko') || '').toUpperCase();
             let isMatch = false;
 
             if (selectedValue === 'semua') {
@@ -136,9 +128,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 isMatch = (cardStatus === 'selesai');
             }
 
-            // Filter kategori (SARA, spam, dll.)
             if (isMatch && selectedKategori !== 'semua') {
                 isMatch = (cardKategori === selectedKategori);
+            }
+
+            if (isMatch && selectedRisiko !== 'SEMUA') {
+                isMatch = (cardRisiko === selectedRisiko);
             }
 
             if (isMatch) {
@@ -150,25 +145,14 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (emptyState) {
-            emptyState.style.display = (visibleCount === 0) ? 'block' : 'none';
+            emptyState.style.display = visibleCount === 0 ? 'block' : 'none';
         }
     };
 
-    // Jalankan pemfilteran awal saat halaman pertama kali dimuat
-    applyStatusFilter();
-
-    // Event listener saat dropdown status diubah
-    if (selectStatus) {
-        selectStatus.addEventListener('change', applyStatusFilter);
-    }
-
-    // Event listener saat dropdown kategori akun / postingan diubah
-    if (selectKategoriAkun) {
-        selectKategoriAkun.addEventListener('change', applyStatusFilter);
-    }
-    if (selectKategoriPostingan) {
-        selectKategoriPostingan.addEventListener('change', applyStatusFilter);
-    }
+    if (selectStatus) selectStatus.addEventListener('change', applyStatusFilter);
+    if (selectKategoriAkun) selectKategoriAkun.addEventListener('change', applyStatusFilter);
+    if (selectKategoriPostingan) selectKategoriPostingan.addEventListener('change', applyStatusFilter);
+    if (selectRisiko) selectRisiko.addEventListener('change', applyStatusFilter);
 
     // --------------------------------------------------------------------------
     // 3. Pengalihan Dua Kartu Pemilih (Laporan Akun & Laporan Postingan)
@@ -176,33 +160,39 @@ document.addEventListener('DOMContentLoaded', () => {
     const switchTab = (targetTab) => {
         if (!tabLaporanAkun || !tabLaporanPostingan) return;
 
+        if (filterBar) filterBar.style.display = 'flex';
+        if (reportFooter) reportFooter.style.display = 'flex';
+
         if (targetTab === 'akun') {
             tabLaporanAkun.classList.add('is-active');
             tabLaporanAkun.setAttribute('aria-selected', 'true');
-
             tabLaporanPostingan.classList.remove('is-active');
             tabLaporanPostingan.setAttribute('aria-selected', 'false');
+
+            if (sectionLaporanAkun) sectionLaporanAkun.style.display = 'flex';
+            if (sectionLaporanPostingan) sectionLaporanPostingan.style.display = 'none';
+            if (filterKategoriAkun) filterKategoriAkun.style.display = 'flex';
+            if (filterKategoriPostingan) filterKategoriPostingan.style.display = 'none';
         } else {
             tabLaporanPostingan.classList.add('is-active');
             tabLaporanPostingan.setAttribute('aria-selected', 'true');
-
             tabLaporanAkun.classList.remove('is-active');
             tabLaporanAkun.setAttribute('aria-selected', 'false');
+
+            if (sectionLaporanPostingan) sectionLaporanPostingan.style.display = 'flex';
+            if (sectionLaporanAkun) sectionLaporanAkun.style.display = 'none';
+            if (filterKategoriPostingan) filterKategoriPostingan.style.display = 'flex';
+            if (filterKategoriAkun) filterKategoriAkun.style.display = 'none';
         }
 
         applyStatusFilter();
     };
 
-    if (tabLaporanAkun) {
-        tabLaporanAkun.addEventListener('click', () => switchTab('akun'));
-    }
-
-    if (tabLaporanPostingan) {
-        tabLaporanPostingan.addEventListener('click', () => switchTab('postingan'));
-    }
+    if (tabLaporanAkun) tabLaporanAkun.addEventListener('click', () => switchTab('akun'));
+    if (tabLaporanPostingan) tabLaporanPostingan.addEventListener('click', () => switchTab('postingan'));
 
     // --------------------------------------------------------------------------
-    // 4. Pop-up Banned Duration (Interaksi, Checkbox Permanen, & Validasi)
+    // 4. Pop-up Banned Duration
     // --------------------------------------------------------------------------
     const clearBanErrors = () => {
         if (dateError) dateError.textContent = '';
@@ -225,22 +215,15 @@ document.addEventListener('DOMContentLoaded', () => {
             banTime.value = '';
             banTime.disabled = false;
         }
-        if (banPermanent) {
-            banPermanent.checked = false;
-        }
-        if (banFieldsGrid) {
-            banFieldsGrid.classList.remove('is-disabled');
-        }
+        if (banPermanent) banPermanent.checked = false;
+        if (banFieldsGrid) banFieldsGrid.classList.remove('is-disabled');
         clearBanErrors();
 
-        // Tetapkan tanggal hari ini sebagai batas minimum
         const now = new Date();
         const year = now.getFullYear();
         const month = String(now.getMonth() + 1).padStart(2, '0');
         const day = String(now.getDate()).padStart(2, '0');
-        if (banDate) {
-            banDate.min = `${year}-${month}-${day}`;
-        }
+        if (banDate) banDate.min = `${year}-${month}-${day}`;
 
         banOverlay.classList.add('is-active');
         banOverlay.setAttribute('aria-hidden', 'false');
@@ -253,58 +236,40 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closeBanModal = () => {
         if (!banOverlay) return;
-
         banOverlay.classList.remove('is-active');
         banOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
         clearBanErrors();
     };
 
-    // Toggle disable date/time saat checkbox permanen dicentang
     if (banPermanent) {
         banPermanent.addEventListener('change', () => {
             const isPermanent = banPermanent.checked;
             clearBanErrors();
-
             if (banDate) banDate.disabled = isPermanent;
             if (banTime) banTime.disabled = isPermanent;
-
             if (banFieldsGrid) {
-                if (isPermanent) {
-                    banFieldsGrid.classList.add('is-disabled');
-                } else {
-                    banFieldsGrid.classList.remove('is-disabled');
-                }
+                banFieldsGrid.classList.toggle('is-disabled', isPermanent);
             }
         });
     }
 
-    // Buka pop-up saat tombol Banned (durasi) diklik
-    const attachBanListeners = () => {
-        document.querySelectorAll('.btn-ban').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const card = btn.closest('.report-card');
-                const userId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
-                const username = btn.getAttribute('data-username') || (card ? card.getAttribute('data-username') : '');
-                openBanModal(userId, username);
-            });
+    document.querySelectorAll('.btn-ban').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const card = btn.closest('.report-card');
+            const laporanId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
+            const username = btn.getAttribute('data-username') || (card ? card.getAttribute('data-username') : '');
+            openBanModal(laporanId, username);
         });
-    };
-    attachBanListeners();
+    });
 
-    if (btnBanBack) {
-        btnBanBack.addEventListener('click', closeBanModal);
-    }
-
+    if (btnBanBack) btnBanBack.addEventListener('click', closeBanModal);
     if (banOverlay) {
         banOverlay.addEventListener('click', (e) => {
-            if (e.target === banOverlay) {
-                closeBanModal();
-            }
+            if (e.target === banOverlay) closeBanModal();
         });
     }
 
-    // Pembersihan error real-time
     if (banDate) {
         banDate.addEventListener('input', () => {
             if (dateError) dateError.textContent = '';
@@ -323,7 +288,6 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Submit form banned
     if (banForm) {
         banForm.addEventListener('submit', (e) => {
             e.preventDefault();
@@ -332,7 +296,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const isPermanent = banPermanent && banPermanent.checked;
             const dateValue = banDate ? banDate.value.trim() : '';
             const timeValue = banTime ? banTime.value.trim() : '';
-            const targetUserId = banModal.getAttribute('data-id');
+            const targetLaporanId = banModal.getAttribute('data-id');
 
             if (!isPermanent) {
                 let hasError = false;
@@ -361,72 +325,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
-            if (targetUserId) {
-                banForm.action = `/admin/laporan-akun/${targetUserId}/ban`;
+            if (targetLaporanId) {
+                banForm.action = `${getBaseUrl()}/${targetLaporanId}/ban`;
+                HTMLFormElement.prototype.submit.call(banForm);
             }
-
-            HTMLFormElement.prototype.submit.call(banForm);
         });
     }
 
-            // TODO: sambungkan ke route backend (id akun: targetUserId, is_permanent: isPermanent, banned_until: `${dateValue} ${timeValue}`)
-
-            // Update kartu akun di UI
-            if (targetUserId) {
-                const targetCard = document.querySelector(`#sectionLaporanAkun .report-card[data-id="${targetUserId}"]`);
-                if (targetCard) {
-                    targetCard.setAttribute('data-status', 'banned');
-                    targetCard.classList.add('report-card--banned');
-
-                    // Hilangkan risk pill jika ada
-                    const riskBadge = targetCard.querySelector('.risk-badge');
-                    if (riskBadge) riskBadge.remove();
-
-                    // Jadikan avatar abu muda
-                    const avatar = targetCard.querySelector('.report-avatar');
-                    if (avatar) {
-                        avatar.className = 'report-avatar avatar-neutral';
-                    }
-
-                    const actionsRow = targetCard.querySelector('.report-actions-row');
-                    if (actionsRow) {
-                        const banTextDesc = isPermanent
-                            ? 'Akses dibekukan secara: <strong>Permanen</strong>'
-                            : `Akses dibekukan hingga: <strong>${dateValue}, ${timeValue} WIB</strong>`;
-
-                        actionsRow.innerHTML = `
-                            <div class="report-banned-container">
-                                <div class="report-banned-text">
-                                    <span class="report-banned-badge">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                                        </svg>
-                                        ${isPermanent ? 'BANNED PERMANEN' : 'BANNED SEMENTARA'}
-                                    </span>
-                                    <span>${banTextDesc}</span>
-                                </div>
-                                <button type="button" class="btn-action btn-ignore btn-unban" data-id="${targetUserId}" data-username="${targetUsername || ''}" title="Buka penangguhan akun ini">
-                                    Buka Blokir
-                                </button>
-                            </div>
-                        `;
-
-                        const newUnbanBtn = actionsRow.querySelector('.btn-unban');
-                        if (newUnbanBtn) attachUnbanListener(newUnbanBtn);
-                    }
-                }
-            }
-
-            closeBanModal();
-            applyStatusFilter();
-
-            const toastMsg = isPermanent
-                ? `Akun ${targetUsername || ''} berhasil di-banned permanen (simulasi tampilan)`
-                : `Akun ${targetUsername || ''} berhasil di-banned sementara (simulasi tampilan)`;
-            showToast(toastMsg);
-        });
-    
     // --------------------------------------------------------------------------
     // 5. Pop-up Kirim Peringatan (Kasih Warning)
     // --------------------------------------------------------------------------
@@ -442,9 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
         warnModal.setAttribute('data-username', username || '');
 
         const formattedUsername = username ? (username.startsWith('@') ? username : `@${username}`) : '@pengguna';
-        if (warnTargetUsername) {
-            warnTargetUsername.textContent = formattedUsername;
-        }
+        if (warnTargetUsername) warnTargetUsername.textContent = formattedUsername;
 
         if (warnMessage) warnMessage.value = '';
         clearWarnErrors();
@@ -460,7 +363,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closeWarnModal = () => {
         if (!warnOverlay) return;
-
         warnOverlay.classList.remove('is-active');
         warnOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
@@ -470,24 +372,20 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('#sectionLaporanAkun .btn-warn').forEach(btn => {
         btn.addEventListener('click', () => {
             const card = btn.closest('.report-card');
-            const userId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
+            const laporanId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
             const username = btn.getAttribute('data-username') || (card ? card.getAttribute('data-username') : '');
-            openWarnModal(userId, username);
+            openWarnModal(laporanId, username);
         });
     });
 
     if (btnWarnBack) btnWarnBack.addEventListener('click', closeWarnModal);
     if (btnCancelWarn) btnCancelWarn.addEventListener('click', closeWarnModal);
-
     if (warnOverlay) {
         warnOverlay.addEventListener('click', (e) => {
             if (e.target === warnOverlay) closeWarnModal();
         });
     }
-
-    if (warnMessage) {
-        warnMessage.addEventListener('input', clearWarnErrors);
-    }
+    if (warnMessage) warnMessage.addEventListener('input', clearWarnErrors);
 
     if (warnForm) {
         warnForm.addEventListener('submit', (e) => {
@@ -504,29 +402,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const targetUserId = warnModal.getAttribute('data-id');
-            const targetUsername = warnModal.getAttribute('data-username');
-
-            // TODO: sambungkan ke route backend untuk kirim warning (id akun: targetUserId, pesan: messageValue)
-
-            closeWarnModal();
-            showToast(`Peringatan berhasil dikirim ke ${targetUsername || 'pengguna'} (simulasi tampilan)`);
+            const targetLaporanId = warnModal.getAttribute('data-id');
+            if (targetLaporanId) {
+                submitPostAction(`${getBaseUrl()}/${targetLaporanId}/warning`, {
+                    warn_message: messageValue
+                });
+            }
         });
     }
 
     // --------------------------------------------------------------------------
     // 6. Pop-up Konfirmasi Buka Blokir (Unban)
     // --------------------------------------------------------------------------
-    const openUnbanModal = (userId, username) => {
+    const openUnbanModal = (laporanId, username) => {
         if (!unbanOverlay || !unbanModal) return;
 
-        unbanModal.setAttribute('data-id', userId || '');
+        unbanModal.setAttribute('data-id', laporanId || '');
         unbanModal.setAttribute('data-username', username || '');
 
         const formattedUsername = username ? (username.startsWith('@') ? username : `@${username}`) : '@pengguna';
-        if (unbanTargetUsername) {
-            unbanTargetUsername.textContent = formattedUsername;
-        }
+        if (unbanTargetUsername) unbanTargetUsername.textContent = formattedUsername;
 
         unbanOverlay.classList.add('is-active');
         unbanOverlay.setAttribute('aria-hidden', 'false');
@@ -539,27 +434,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closeUnbanModal = () => {
         if (!unbanOverlay) return;
-
         unbanOverlay.classList.remove('is-active');
         unbanOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
     };
 
-    function attachUnbanListener(btn) {
-        if (!btn) return;
+    document.querySelectorAll('.btn-unban').forEach(btn => {
         btn.addEventListener('click', () => {
             const card = btn.closest('.report-card');
-            const userId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
+            const laporanId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
             const username = btn.getAttribute('data-username') || (card ? card.getAttribute('data-username') : '');
-            openUnbanModal(userId, username);
+            openUnbanModal(laporanId, username);
         });
-    }
-
-    document.querySelectorAll('.btn-unban').forEach(attachUnbanListener);
+    });
 
     if (btnUnbanBack) btnUnbanBack.addEventListener('click', closeUnbanModal);
     if (btnCancelUnban) btnCancelUnban.addEventListener('click', closeUnbanModal);
-
     if (unbanOverlay) {
         unbanOverlay.addEventListener('click', (e) => {
             if (e.target === unbanOverlay) closeUnbanModal();
@@ -568,37 +458,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnConfirmUnban) {
         btnConfirmUnban.addEventListener('click', () => {
-            const targetUserId = unbanModal.getAttribute('data-id');
-            const targetUsername = unbanModal.getAttribute('data-username');
-
-            // TODO: sambungkan ke route backend (id akun, unban)
-
-            closeUnbanModal();
-            showToast(`Blokir akun ${targetUsername || ''} berhasil dibuka (simulasi tampilan)`);
+            const targetLaporanId = unbanModal.getAttribute('data-id');
+            if (targetLaporanId) {
+                submitPostAction(`${getBaseUrl()}/${targetLaporanId}/unban`);
+            }
         });
     }
-
-    // Helper untuk mengirim request POST + CSRF token ke Laravel
-    const submitPostAction = (actionUrl) => {
-        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-        const csrfInput = document.querySelector('input[name="_token"]');
-        const token = csrfMeta ? csrfMeta.getAttribute('content') : (csrfInput ? csrfInput.value : '');
-
-        const form = document.createElement('form');
-        form.method = 'POST';
-        form.action = actionUrl;
-
-        if (token) {
-            const tokenField = document.createElement('input');
-            tokenField.type = 'hidden';
-            tokenField.name = '_token';
-            tokenField.value = token;
-            form.appendChild(tokenField);
-        }
-
-        document.body.appendChild(form);
-        form.submit();
-    };
 
     // --------------------------------------------------------------------------
     // 7. Pop-up Konfirmasi Sembunyikan Postingan
@@ -635,7 +500,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closeHidePostModal = () => {
         if (!hidePostOverlay) return;
-
         hidePostOverlay.classList.remove('is-active');
         hidePostOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
@@ -652,7 +516,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnHidePostBack) btnHidePostBack.addEventListener('click', closeHidePostModal);
     if (btnCancelHidePost) btnCancelHidePost.addEventListener('click', closeHidePostModal);
-
     if (hidePostOverlay) {
         hidePostOverlay.addEventListener('click', (e) => {
             if (e.target === hidePostOverlay) closeHidePostModal();
@@ -663,7 +526,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnConfirmHidePost.addEventListener('click', () => {
             const targetLaporanId = hidePostModal.getAttribute('data-post-id');
             if (targetLaporanId) {
-                submitPostAction(`/admin/laporan-akun/${targetLaporanId}/hide-post`);
+                submitPostAction(`${getBaseUrl()}/${targetLaporanId}/hide-post`);
             }
         });
     }
@@ -703,7 +566,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const closeDeletePostModal = () => {
         if (!deletePostOverlay) return;
-
         deletePostOverlay.classList.remove('is-active');
         deletePostOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
@@ -720,7 +582,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnDeletePostBack) btnDeletePostBack.addEventListener('click', closeDeletePostModal);
     if (btnCancelDeletePost) btnCancelDeletePost.addEventListener('click', closeDeletePostModal);
-
     if (deletePostOverlay) {
         deletePostOverlay.addEventListener('click', (e) => {
             if (e.target === deletePostOverlay) closeDeletePostModal();
@@ -731,7 +592,7 @@ document.addEventListener('DOMContentLoaded', () => {
         btnConfirmDeletePost.addEventListener('click', () => {
             const targetLaporanId = deletePostModal.getAttribute('data-post-id');
             if (targetLaporanId) {
-                submitPostAction(`/admin/laporan-akun/${targetLaporanId}/delete-post`);
+                submitPostAction(`${getBaseUrl()}/${targetLaporanId}/delete-post`);
             }
         });
     }
@@ -744,7 +605,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const card = btn.closest('.report-card');
             const laporanId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
             if (laporanId) {
-                submitPostAction(`/admin/laporan-akun/${laporanId}/ignore`);
+                submitPostAction(`${getBaseUrl()}/${laporanId}/ignore`);
             }
         });
     });
@@ -754,28 +615,13 @@ document.addEventListener('DOMContentLoaded', () => {
             const card = btn.closest('.report-card');
             const laporanId = card ? card.getAttribute('data-id') : btn.getAttribute('data-post-id');
             if (laporanId) {
-                submitPostAction(`/admin/laporan-akun/${laporanId}/ignore`);
+                submitPostAction(`${getBaseUrl()}/${laporanId}/ignore`);
             }
         });
     });
 
     // --------------------------------------------------------------------------
-    // 10. Select Filter Tambahan (Urutan & Kanal)
-    // --------------------------------------------------------------------------
-    if (selectUrutan) {
-        selectUrutan.addEventListener('change', () => {
-            // Filter urutan
-        });
-    }
-
-    if (selectKanal) {
-        selectKanal.addEventListener('change', () => {
-            // Filter kanal
-        });
-    }
-
-    // --------------------------------------------------------------------------
-    // 11. Aksesibilitas Keyboard Global (Esc)
+    // 10. Aksesibilitas Keyboard Global (Esc)
     // --------------------------------------------------------------------------
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -786,3 +632,4 @@ document.addEventListener('DOMContentLoaded', () => {
             if (deletePostOverlay && deletePostOverlay.classList.contains('is-active')) closeDeletePostModal();
         }
     });
+});

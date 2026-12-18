@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -55,6 +56,27 @@ class AuthApiController extends Controller
             'password.required' => 'Kata sandi wajib diisi.',
         ]);
 
+        // 1. Cek akun di tabel admin (sinkron dengan Web Admin)
+        $admin = Admin::where('email', $validated['email'])->first();
+        if ($admin && Hash::check($validated['password'], $admin->password)) {
+            $token = $admin->createToken('talemark-admin-mobile')->plainTextToken;
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Login admin berhasil',
+                'role'    => 'admin',
+                'token'   => $token,
+                'user'    => [
+                    'id'    => $admin->id_admin,
+                    'name'  => $admin->nama ?? $admin->name ?? $admin->username ?? 'Admin',
+                    'email' => $admin->email,
+                    'foto'  => $admin->foto,
+                    'role'  => 'admin',
+                ],
+            ]);
+        }
+
+        // 2. Cek akun di tabel users (pembaca biasa)
         $user = User::where('email', $validated['email'])->first();
 
         if (!$user || !Hash::check($validated['password'], $user->password)) {
@@ -68,8 +90,9 @@ class AuthApiController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Login berhasil',
-            'token' => $token,
-            'user' => $user,
+            'role'    => 'user',
+            'token'   => $token,
+            'user'    => $user,
         ]);
     }
 

@@ -51,6 +51,9 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
 
     Route::post('/validasi-buku/{id}/reject', [AdminValidasiBukuController::class, 'reject'])
         ->name('admin.buku.reject');
+    
+     Route::post('/admin/validasi-buku/hapus-massal', [AdminValidasiBukuController::class, 'bulkDestroy'])
+        ->name('admin.buku.bulk-destroy');
 
 
 
@@ -76,6 +79,7 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
         ->name('admin.laporan.delete-post');
 
 
+        
     Route::get('/siaran-notifikasi', [AdminNotifikasiController::class, 'index'])
         ->name('admin.siaran-notifikasi');
 

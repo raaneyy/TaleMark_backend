@@ -108,9 +108,38 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+        // ----------------------------------------------------------------------
+    // 5. Checkbox "Pilih Semua" & Tombol Hapus Buku Massal
     // ----------------------------------------------------------------------
-    // 5. Checkbox "Pilih Semua"
-    // ----------------------------------------------------------------------
+    const btnBulkHapus     = document.getElementById('btnBulkHapus');
+    const btnBulkHapusText = document.getElementById('btnBulkHapusText');
+    const bulkHapusModal   = document.getElementById('bulkHapusModal');
+    const bulkHapusCount   = document.getElementById('bulkHapusCount');
+    const bulkHapusInputs  = document.getElementById('bulkHapusInputs');
+
+    function getCheckedIds() {
+        const ids = [];
+        bookCards.forEach((card) => {
+            if (card.style.display !== 'none') {
+                const cb = card.querySelector('.item-checkbox');
+                if (cb && cb.checked && cb.value) {
+                    ids.push(cb.value);
+                }
+            }
+        });
+        return ids;
+    }
+
+function updateBulkDeleteButton() {
+    if (!btnBulkHapus) return;
+    const ids = getCheckedIds();
+    btnBulkHapus.hidden = false;
+    btnBulkHapus.disabled = ids.length === 0;
+    if (btnBulkHapusText) {
+        btnBulkHapusText.textContent = `Hapus Buku (${ids.length})`;
+    }
+}
+
     if (selectAllCheckbox) {
         selectAllCheckbox.addEventListener('change', () => {
             const isChecked = selectAllCheckbox.checked;
@@ -124,6 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
                 }
             });
+            updateBulkDeleteButton();
         });
     }
 
@@ -141,11 +171,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (visibleCheckboxes.length === 0) {
             selectAllCheckbox.checked = false;
+            updateBulkDeleteButton();
             return;
         }
 
         const allChecked = visibleCheckboxes.every((cb) => cb.checked);
         selectAllCheckbox.checked = allChecked;
+        updateBulkDeleteButton();
     }
 
     // Event listener untuk masing-masing checkbox buku
@@ -155,6 +187,36 @@ document.addEventListener('DOMContentLoaded', () => {
             cb.addEventListener('change', syncSelectAllState);
         }
     });
+
+    // Buka & tutup modal konfirmasi hapus massal
+    function tutupBulkHapus() {
+        if (!bulkHapusModal) return;
+        bulkHapusModal.hidden = true;
+        document.body.classList.remove('tb-terbuka');
+    }
+
+    if (btnBulkHapus && bulkHapusModal) {
+        btnBulkHapus.addEventListener('click', () => {
+            const ids = getCheckedIds();
+            if (ids.length === 0) return;
+
+            if (bulkHapusCount) bulkHapusCount.textContent = ids.length;
+            if (bulkHapusInputs) {
+                bulkHapusInputs.innerHTML = ids
+                    .map(id => `<input type="hidden" name="ids[]" value="${id}">`)
+                    .join('');
+            }
+
+            bulkHapusModal.hidden = false;
+            document.body.classList.add('tb-terbuka');
+            setTimeout(() => document.getElementById('btnBulkHapusBatal')?.focus(), 50);
+        });
+
+        bulkHapusModal.querySelectorAll('[data-tutup-bulk-hapus]').forEach(el =>
+            el.addEventListener('click', tutupBulkHapus)
+        );
+    }
+
 
     // ----------------------------------------------------------------------
     // 6. Toast Notifikasi
@@ -260,17 +322,17 @@ document.addEventListener('DOMContentLoaded', () => {
     const rejectSummaryTitle = document.getElementById('rejectSummaryTitle');
     const rejectSummaryPengaju = document.getElementById('rejectSummaryPengaju');
 
-    let currentRejectCard = null;
-
     function openRejectModal(card) {
         if (!rejectModalOverlay || !rejectModal) return;
-        currentRejectCard = card;
 
         const id = card.dataset.id || '';
         const judul = card.dataset.judul || card.querySelector('.book-title')?.textContent.trim() || '';
         const pengaju = card.dataset.pengaju || card.querySelectorAll('.info-col')[1]?.querySelector('.info-value')?.textContent.trim() || '';
 
         rejectModal.setAttribute('data-id', id);
+        if (rejectForm && id) {
+            rejectForm.action = `/admin/validasi-buku/${id}/reject`;
+        }
 
         if (rejectSummaryTitle) rejectSummaryTitle.textContent = judul;
         if (rejectSummaryPengaju) rejectSummaryPengaju.textContent = pengaju;
@@ -294,25 +356,16 @@ document.addEventListener('DOMContentLoaded', () => {
         rejectModalOverlay.classList.remove('is-active');
         rejectModalOverlay.setAttribute('aria-hidden', 'true');
         document.body.style.overflow = '';
-        currentRejectCard = null;
         if (rejectReasonError) rejectReasonError.textContent = '';
         if (rejectReason) rejectReason.style.boxShadow = '';
     }
 
     // ----------------------------------------------------------------------
-    // 9. Event Listener Tombol Kartu & Modal Action Handlers
+    // 9. Event Listener Tombol Kartu & Submit Form ke Backend Laravel
     // ----------------------------------------------------------------------
     bookCards.forEach((card) => {
-        // Tombol Bandingkan Duplikat (tetap seperti sekarang)
-        const btnCompare = card.querySelector('.btn-compare');
-        if (btnCompare) {
-            btnCompare.addEventListener('click', (e) => {
-                e.preventDefault();
-                // TODO: sambungkan ke route backend untuk fitur perbandingan duplikat (id: card.dataset.id)
-            });
-        }
+        const id = card.dataset.id || '';
 
-        // Tombol Tolak
         const btnReject = card.querySelector('.btn-reject');
         if (btnReject) {
             btnReject.addEventListener('click', (e) => {
@@ -321,68 +374,19 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
 
-        // Tombol Setujui & Tambah ke Katalog
         const btnApprove = card.querySelector('.btn-approve');
         if (btnApprove) {
             btnApprove.addEventListener('click', (e) => {
                 e.preventDefault();
+                const approveForm = document.getElementById('approveForm');
+                if (approveForm && id) {
+                    approveForm.action = `/admin/validasi-buku/${id}/approve`;
+                }
                 openApproveModal(card);
             });
         }
     });
 
-    // Eksekusi Konfirmasi "Ya, Tambahkan"
-    if (btnApproveConfirm) {
-        btnApproveConfirm.addEventListener('click', () => {
-            if (!currentApproveCard) return;
-
-            const card = currentApproveCard;
-
-            // Tutup pop-up
-            closeApproveModal();
-
-            // Ubah kartu menjadi status disetujui
-            card.dataset.status = 'disetujui';
-            card.setAttribute('data-status', 'disetujui');
-
-            // Badge jadi "DISETUJUI" hijau
-            const pill = card.querySelector('.status-pill');
-            if (pill) {
-                pill.textContent = 'DISETUJUI';
-                pill.className = 'status-pill status-approved';
-            }
-
-            // Sembunyikan tombol Tolak, Setujui, dan Bandingkan Duplikat, ganti dengan teks abu
-            const actionLeft = card.querySelector('.action-left');
-            if (actionLeft) actionLeft.style.display = 'none';
-
-            const actionRight = card.querySelector('.action-right');
-            if (actionRight) {
-                actionRight.innerHTML = `
-                    <span class="text-approved">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                        Sudah ditambahkan ke katalog
-                    </span>
-                `;
-            }
-
-            // Kurangi angka tab "Menunggu Review" dan tambah angka tab "Disetujui"
-            updateBadgeCount('menunggu', -1);
-            updateBadgeCount('disetujui', 1);
-
-            // Tampilkan toast kecil di pojok kanan atas
-            showToast('Buku ditambahkan ke katalog (simulasi tampilan)');
-
-            // Perbarui filter kartu jika sedang di tab aktif
-            applyFilters();
-
-            // TODO: sambungkan ke route backend (id buku, status_validasi = disetujui)
-        });
-    }
-
-    // Validasi & Eksekusi "Tolak Pengajuan"
     if (rejectReason) {
         rejectReason.addEventListener('change', () => {
             if (rejectReasonError) rejectReasonError.textContent = '';
@@ -392,10 +396,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (rejectForm) {
         rejectForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-
-            // Validasi di browser: alasan wajib dipilih
             if (!rejectReason || !rejectReason.value) {
+                e.preventDefault();
                 if (rejectReasonError) rejectReasonError.textContent = 'Pilih alasan penolakan';
                 if (rejectReason) {
                     rejectReason.style.boxShadow = '0 0 0 2px var(--color-danger)';
@@ -403,59 +405,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 return;
             }
-
-            if (!currentRejectCard) return;
-
-            const card = currentRejectCard;
-            const selectedReason = rejectReason.value;
-
-            // Tutup pop-up
-            closeRejectModal();
-
-            // Ubah kartu menjadi status ditolak
-            card.dataset.status = 'ditolak';
-            card.setAttribute('data-status', 'ditolak');
-
-            // Badge "DITOLAK" merah lembut
-            const pill = card.querySelector('.status-pill');
-            if (pill) {
-                pill.textContent = 'DITOLAK';
-                pill.className = 'status-pill status-rejected';
+            if (btnRejectConfirm) {
+                btnRejectConfirm.disabled = true;
+                btnRejectConfirm.textContent = 'Menolak...';
             }
-
-            // Sembunyikan tombol aksi, tampilkan teks abu "Ditolak: {alasan}"
-            const actionLeft = card.querySelector('.action-left');
-            if (actionLeft) actionLeft.style.display = 'none';
-
-            const actionRight = card.querySelector('.action-right');
-            if (actionRight) {
-                const escapedReason = document.createElement('div');
-                escapedReason.textContent = selectedReason;
-
-                actionRight.innerHTML = `
-                    <span class="text-rejected">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="15" y1="9" x2="9" y2="15"></line>
-                            <line x1="9" y1="9" x2="15" y2="15"></line>
-                        </svg>
-                        Ditolak: ${escapedReason.innerHTML}
-                    </span>
-                `;
-            }
-
-            // Kurangi angka tab "Menunggu Review"
-            updateBadgeCount('menunggu', -1);
-
-            // Tampilkan toast
-            showToast('Pengajuan ditolak (simulasi tampilan)');
-
-            // Perbarui filter kartu (kartu ditolak tidak tampil di "Menunggu Review" atau "Disetujui", tetap di "Semua")
-            applyFilters();
-
-            // TODO: sambungkan ke route backend (id buku, alasan, catatan)
         });
     }
+
 
     // ----------------------------------------------------------------------
     // 10. Kontrol Penutupan Modal & Focus Trap Aksesibilitas

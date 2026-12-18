@@ -388,6 +388,32 @@
         .btn-manage:hover { background: #F3F4F6; border-color: #D1D5DB; }
         .btn-manage-hapus { color: #B91C1C; }
         .btn-manage-hapus:hover { background: #FEF2F2; border-color: #FECACA; }
+        
+        .select-all-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .btn-bulk-hapus {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            height: 34px;
+            padding: 0 14px;
+            border: 1px solid #FECACA;
+            border-radius: 9px;
+            background: #FEF2F2;
+            color: #B91C1C;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background .15s, border-color .15s;
+        }
+        .btn-bulk-hapus:hover { background: #FEE2E2; border-color: #FCA5A5; }
+        .btn-bulk-hapus[hidden] { display: none; }
+
 
         /* Pop-up konfirmasi hapus (ukuran kecil) */
         .tb-dialog.tb-dialog-sm { width: min(440px, 100%); }
@@ -464,6 +490,8 @@
 
 @section('content')
 
+
+
 {{-- =============================================
      HEADER HALAMAN
      ============================================= --}}
@@ -488,17 +516,16 @@
     <div class="tab-group" role="tablist" aria-label="Filter status pengajuan">
         <button type="button" class="tab-btn active" data-status="all" role="tab" aria-selected="true">
             <span>Semua</span>
-            <span class="tab-badge">48</span>
         </button>
 
         <button type="button" class="tab-btn" data-status="menunggu" role="tab" aria-selected="false">
             <span>Menunggu Review</span>
-            <span class="tab-badge">18</span>
+            <span class="tab-badge">{{ $jumlahMenunggu }}</span>
         </button>
 
         <button type="button" class="tab-btn" data-status="disetujui" role="tab" aria-selected="false">
             <span>Disetujui</span>
-            <span class="tab-badge">24</span>
+            <span class="tab-badge">{{ $jumlahDisetujui }}</span>
         </button>
     </div>
 
@@ -513,14 +540,25 @@
 </div>
 
 {{-- =============================================
-     BARIS PILIH SEMUA
+     BARIS PILIH SEMUA + HAPUS MASSAL
      ============================================= --}}
 <div class="select-all-bar">
     <label class="select-all-left" for="selectAllCheckbox">
         <input type="checkbox" id="selectAllCheckbox" class="card-checkbox" aria-label="Pilih semua">
         <span class="select-all-text">PILIH SEMUA</span>
     </label>
+
+    <button type="button" class="btn-bulk-hapus" id="btnBulkHapus" disabled>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="3 6 5 6 21 6"></polyline>
+            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+            <path d="M10 11v6M14 11v6"></path>
+            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+        </svg>
+        <span id="btnBulkHapusText">Hapus Buku (0)</span>
+    </button>
 </div>
+
 
 {{-- =============================================
      DAFTAR KARTU PENGAJUAN BUKU
@@ -581,7 +619,7 @@
                 {{-- Kotak info abu muda 3 kolom --}}
                 <div class="book-info-box">
                     <div class="info-col">
-                        <span class="info-label">ISBN-13</span>
+                        <span class="info-label">ISBN </span>
                         <span class="info-value info-isbn">{{ $buku['isbn'] }}</span>
                     </div>
                     <div class="info-col">
@@ -625,13 +663,21 @@
                                 </svg>
                                 Sudah ditambahkan ke katalog
                             </span>
+                        @elseif ($buku['status'] === 'ditolak')
+                            {{-- Status buku yang telah ditolak --}}
+                            <span class="text-rejected">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="15" y1="9" x2="9" y2="15"></line>
+                                    <line x1="9" y1="9" x2="15" y2="15"></line>
+                                </svg>
+                                Pengajuan ditolak
+                            </span>
                         @else
-                            {{-- TODO: sambungkan ke route backend untuk tolak pengajuan --}}
                             <button type="button" class="btn-reject">
                                 Tolak
                             </button>
 
-                            {{-- TODO: sambungkan ke route backend untuk setujui & tambah ke katalog --}}
                             <button type="button" class="btn-approve">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M8 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"></path>
@@ -653,38 +699,14 @@
 
     {{-- Pesan saat tidak ada buku yang cocok dengan filter --}}
     <div id="emptyState" class="empty-state">
-        <p class="empty-state-title">Tidak ada antrean buku</p>
-        <p>Tidak ada entri pengajuan buku yang cocok dengan kriteria filter saat ini.</p>
+        <p class="empty-state-title">Data buku tidak ditemukan</p>
+        <p>Belum ada data buku yang tersedia pada kategori atau pencarian ini.</p>
     </div>
 
 </div>
 {{-- /book-cards-list --}}
 
-{{-- =============================================
-     PAGINASI
-     ============================================= --}}
-<div class="curation-pagination">
-    <p class="pagination-text">Menampilkan 1-3 dari 18 pengajuan manual</p>
 
-    <div class="pagination-buttons">
-        {{-- Tombol panah kiri --}}
-        <button type="button" class="page-btn" aria-label="Halaman sebelumnya" disabled>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="15 18 9 12 15 6"></polyline>
-            </svg>
-        </button>
-
-        {{-- Tombol angka 1 aktif --}}
-        <button type="button" class="page-btn active" aria-label="Halaman 1" aria-current="page">1</button>
-
-        {{-- Tombol panah kanan --}}
-        <button type="button" class="page-btn" aria-label="Halaman berikutnya">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="9 18 15 12 9 6"></polyline>
-            </svg>
-        </button>
-    </div>
-</div>
 
 @endsection
 
@@ -693,6 +715,8 @@
      Ditempatkan di section('modals') di luar admin-wrapper
      agar selalu muncul 100% tepat di tengah layar penuh
      ============================================= --}}
+
+
 @section('modals')
 
 {{-- =============================================
@@ -743,6 +767,30 @@
             </div>
         </form>
 
+    </div>
+</div>
+
+{{-- =============================================
+     POP-UP KONFIRMASI HAPUS BUKU MASSAL
+     ============================================= --}}
+<div class="tb-overlay tb-overlay-sm" id="bulkHapusModal" hidden>
+    <div class="tb-backdrop" data-tutup-bulk-hapus></div>
+
+    <div class="tb-dialog tb-dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="bulkHapusTitle" aria-describedby="bulkHapusDesc">
+        <p class="tb-kicker">Hapus Beberapa Buku</p>
+        <h2 class="tb-title" id="bulkHapusTitle">Hapus <span id="bulkHapusCount">0</span> buku terpilih?</h2>
+        <p class="tb-confirm-text" id="bulkHapusDesc">
+            Semua buku yang Anda centang akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.
+        </p>
+
+        <form id="formBulkHapus" action="{{ route('admin.buku.bulk-destroy') }}" method="POST">
+            @csrf
+            <div id="bulkHapusInputs"></div>
+            <div class="tb-actions">
+                <button type="button" class="tb-btn tb-btn-batal" id="btnBulkHapusBatal" data-tutup-bulk-hapus>Batal</button>
+                <button type="submit" class="tb-btn tb-btn-hapus">Ya, Hapus Semua</button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -880,26 +928,48 @@
 
                     <div class="tb-row">
                         <div class="tb-field" data-field="isbn">
-                            <label for="tbIsbn" class="tb-label">ISBN-13 <span>*</span></label>
+                            <label for="tbIsbn" class="tb-label">ISBN <span>*</span></label>
                             <input type="text" id="tbIsbn" name="isbn" class="tb-input" inputmode="numeric" maxlength="17" placeholder="978-602-424-890-1">
                             <p class="tb-error" data-error="isbn"></p>
                         </div>
-                        <div class="tb-field" data-field="kategori">
-                            <label for="tbKategori" class="tb-label">Kategori <span>*</span></label>
-                            <select id="tbKategori" name="kategori" class="tb-select">
-                                <option value="" selected disabled>Pilih kategori…</option>
-                                <option>Sastra Klasik &amp; Kanon</option>
-                                <option>Fiksi Sastra</option>
-                                <option>Fiksi Filsafat &amp; Realisme</option>
-                                <option>Esai &amp; Kritik Sastra</option>
-                                <option>Catatan Esai &amp; Humaniora</option>
-                                <option>Antologi Puisi &amp; Sajak</option>
-                            </select>
-                            <p class="tb-error" data-error="kategori"></p>
-                        </div>
+<div class="tb-field" data-field="kategori">
+    <label for="tbKategori" class="tb-label">Kategori <span>*</span></label>
+    <select id="tbKategori" name="kategori" class="tb-select">
+        <option value="" selected disabled>Pilih kategori…</option>
+        
+        <optgroup label="Fiksi &amp; Sastra">
+            <option value="Sastra Klasik &amp; Kanon">Sastra Klasik &amp; Kanon</option>
+            <option value="Fiksi Sastra">Fiksi Sastra</option>
+            <option value="Fiksi Filsafat &amp; Realisme">Fiksi Filsafat &amp; Realisme</option>
+            <option value="Fiksi Sejarah">Fiksi Sejarah</option>
+            <option value="Fantasi &amp; Fiksi Ilmiah">Fantasi &amp; Fiksi Ilmiah</option>
+            <option value="Romansa">Romansa</option>
+            <option value="Misteri, Thriller &amp; Horor">Misteri, Thriller &amp; Horor</option>
+            <option value="Remaja &amp; Anak">Remaja &amp; Anak</option>
+            <option value="Antologi Puisi &amp; Sajak">Antologi Puisi &amp; Sajak</option>
+            <option value="Komik &amp; Novel Grafis">Komik &amp; Novel Grafis</option>
+        </optgroup>
+
+        <optgroup label="Nonfiksi &amp; Referensi">
+            <option value="Esai &amp; Kritik Sastra">Esai &amp; Kritik Sastra</option>
+            <option value="Humaniora &amp; Filsafat">Humaniora &amp; Filsafat</option>
+            <option value="Sejarah">Sejarah</option>
+            <option value="Biografi &amp; Memoar">Biografi &amp; Memoar</option>
+            <option value="Pengembangan Diri">Pengembangan Diri</option>
+            <option value="Bisnis &amp; Ekonomi">Bisnis &amp; Ekonomi</option>
+            <option value="Sains &amp; Teknologi">Sains &amp; Teknologi</option>
+            <option value="Sosial, Politik &amp; Hukum">Sosial, Politik &amp; Hukum</option>
+            <option value="Agama &amp; Spiritualitas">Agama &amp; Spiritualitas</option>
+            <option value="Seni, Desain &amp; Gaya Hidup">Seni, Desain &amp; Gaya Hidup</option>
+            <option value="Pendidikan &amp; Referensi">Pendidikan &amp; Referensi</option>
+        </optgroup>
+    </select>
+    <p class="tb-error" data-error="kategori"></p>
+</div>
+
                     </div>
 
-                    <div class="tb-row tb-row-3">
+                    <div class="tb-row tb-row-2">
                         <div class="tb-field" data-field="format">
                             <label for="tbFormat" class="tb-label">Format <span>*</span></label>
                             <select id="tbFormat" name="format" class="tb-select">
@@ -909,6 +979,14 @@
                             </select>
                             <p class="tb-error" data-error="format"></p>
                         </div>
+                        <div class="tb-field" data-field="country">
+                            <label for="tbCountry" class="tb-label">Negara</label>
+                            <input type="text" id="tbCountry" name="country" class="tb-input" placeholder="mis. Indonesia">
+                            <p class="tb-error" data-error="country"></p>
+                        </div>
+                    </div>
+
+                    <div class="tb-row tb-row-2">
                         <div class="tb-field" data-field="halaman">
                             <label for="tbHalaman" class="tb-label">Jumlah Halaman</label>
                             <input type="number" id="tbHalaman" name="halaman" class="tb-input" min="1" max="10000" placeholder="mis. 340">
@@ -920,6 +998,7 @@
                             <p class="tb-error" data-error="tahun"></p>
                         </div>
                     </div>
+
 
                     <div class="tb-field" data-field="sinopsis">
                         <label for="tbSinopsis" class="tb-label">Sinopsis</label>

@@ -9,16 +9,30 @@ use Illuminate\Support\Str;
 
 class AdminDashboardController extends Controller
 {
-    private const TABEL_PENGGUNA = 'users';
-    private const KOLOM_TANGGAL  = 'created_at';
+    private const TABEL_PENGGUNA      = 'users';
+    private const KOLOM_TANGGAL       = 'created_at';
+    private const BATAS_HARI_NONAKTIF = 30; // akun dianggap tidak aktif jika > 30 hari tanpa aktivitas
 
     private function queryPenggunaAktif()
     {
         $query = DB::table(self::TABEL_PENGGUNA);
 
-        // Hanya filter is_active jika kolomnya memang ada di tabel users
-        if (Schema::hasColumn(self::TABEL_PENGGUNA, 'is_active')) {
+        if (Schema::hasColumn(self::TABEL_PENGGUNA, 'status_akun')) {
+            $query->where('status_akun', 'aktif');
+        } elseif (Schema::hasColumn(self::TABEL_PENGGUNA, 'is_active')) {
             $query->where('is_active', 1);
+        }
+
+        // Hitung hanya yang aktif dalam 30 hari terakhir (berdasarkan updated_at / last_login_at)
+        $kolomAktivitas = Schema::hasColumn(self::TABEL_PENGGUNA, 'last_login_at')
+            ? 'last_login_at'
+            : (Schema::hasColumn(self::TABEL_PENGGUNA, 'updated_at') ? 'updated_at' : null);
+
+        if ($kolomAktivitas) {
+            $query->where(function ($q) use ($kolomAktivitas) {
+                $q->where($kolomAktivitas, '>=', now()->subDays(self::BATAS_HARI_NONAKTIF))
+                  ->orWhereNull($kolomAktivitas);
+            });
         }
 
         return $query;
@@ -30,7 +44,7 @@ class AdminDashboardController extends Controller
         return DB::table($tabelBuku);
     }
 
-     public function index()
+    public function index()
     {
         $statistik = [
             'pengguna' => $this->rekap(fn () => $this->queryPenggunaAktif()),
@@ -39,57 +53,68 @@ class AdminDashboardController extends Controller
 
         $tanggalAcuan = Carbon::now()->toDateString();
 
-        // 1. Ambil daftar pengguna asli dari tabel users
-        $punyaIsActive = Schema::hasColumn(self::TABEL_PENGGUNA, 'is_active');
-        $punyaStatus   = Schema::hasColumn(self::TABEL_PENGGUNA, 'status');
+        // 1. Ambil daftar pengguna asli dari tabel users (sinkron dengan status_akun & batas 30 hari)
+        $punyaStatusAkun = Schema::hasColumn(self::TABEL_PENGGUNA, 'status_akun');
+        $batasAktif      = now()->subDays(self::BATAS_HARI_NONAKTIF);
 
         $logPengguna = DB::table(self::TABEL_PENGGUNA)
-            ->orderByDesc(self::KOLOM_TANGGAL)
-            ->get()
-            ->map(function ($u) use ($punyaIsActive, $punyaStatus) {
-                if ($punyaStatus && !empty($u->status)) {
-                    $status = strtolower($u->status);
-                } elseif ($punyaIsActive) {
-                    $status = ((int) ($u->is_active ?? 1) === 1) ? 'aktif' : 'nonaktif';
-                } else {
-                    $status = 'aktif';
-                }
+    ->orderByDesc(self::KOLOM_TANGGAL)
+    ->get()
+    ->map(function ($u) use ($punyaStatusAkun, $batasAktif) {
+        $terakhirAktif = $u->last_login_at ?? $u->updated_at ?? $u->created_at;
+        $lewatBatas    = !empty($terakhirAktif) && Carbon::parse($terakhirAktif)->lt($batasAktif);
 
-                $daftar = !empty($u->created_at)
-                    ? Carbon::parse($u->created_at)->format('Y-m-d')
-                    : Carbon::now()->format('Y-m-d');
+        $rawStatus = $punyaStatusAkun
+            ? strtolower(trim((string) ($u->status_akun ?? 'aktif')))
+            : 'aktif';
 
-                $login = !empty($u->updated_at)
-                    ? Carbon::parse($u->updated_at)->format('Y-m-d H:i')
-                    : $daftar . ' 00:00';
+        if (in_array($rawStatus, ['dibanned', 'banned', 'blokir', 'diblokir'], true)) {
+            $status = 'dibanned';
+        } elseif (in_array($rawStatus, ['nonaktif', 'tidak aktif', 'inactive'], true) || $lewatBatas) {
+            $status = 'nonaktif';
+        } else {
+            $status = 'aktif';
+        }
 
-                return [
-                    'nama'     => $u->name ?? 'Pengguna',
-                    'username' => Str::before($u->email ?? 'user', '@'),
-                    'daftar'   => $daftar,
-                    'login'    => $login,
-                    'status'   => $status,
-                ];
-            })
-            ->values()
-            ->all();
+        $daftar = !empty($u->created_at)
+            ? Carbon::parse($u->created_at)->format('Y-m-d')
+            : Carbon::now()->format('Y-m-d');
 
-        // 2. Ambil daftar buku asli dari tabel buku/books
+        $login = !empty($terakhirAktif)
+            ? Carbon::parse($terakhirAktif)->format('Y-m-d H:i')
+            : $daftar . ' 00:00';
+
+        return [
+            'nama'     => $u->name ?? 'Pengguna',
+            'username' => !empty($u->username) ? $u->username : Str::before($u->email ?? 'user', '@'),
+            'daftar'   => $daftar,
+            'login'    => $login,
+            'status'   => $status,
+        ];
+    })
+    ->values()
+    ->all();
+
+
+        // 2. Ambil daftar buku asli dari tabel buku (sinkron dengan book_name, status_validasi, & leftJoin users)
         $tabelBuku = Schema::hasTable('books') ? 'books' : 'buku';
         $logBuku = DB::table($tabelBuku)
+            ->leftJoin('users', $tabelBuku . '.id_user', '=', 'users.id')
+            ->select($tabelBuku . '.*', 'users.name as nama_pengaju')
+            ->orderByDesc($tabelBuku . '.id_buku')
             ->get()
             ->map(function ($b) use ($tanggalAcuan) {
                 $tanggal = !empty($b->created_at)
                     ? Carbon::parse($b->created_at)->format('Y-m-d')
-                    : $tanggalAcuan;
+                    : (!empty($b->release_date) ? Carbon::parse($b->release_date)->format('Y-m-d') : $tanggalAcuan);
 
                 return [
-                    'judul'   => $b->judul ?? $b->title ?? 'Tanpa Judul',
-                    'penulis' => $b->penulis ?? $b->author ?? '-',
+                    'judul'   => $b->book_name ?? $b->judul ?? $b->title ?? 'Tanpa Judul',
+                    'penulis' => $b->author ?? $b->penulis ?? '-',
                     'genre'   => $b->genre ?? $b->kategori ?? 'Umum',
-                    'pengaju' => $b->pengaju ?? 'admin',
+                    'pengaju' => !empty($b->nama_pengaju) ? $b->nama_pengaju : 'Admin',
                     'tanggal' => $tanggal,
-                    'status'  => strtolower($b->status ?? 'disetujui'),
+                    'status'  => strtolower($b->status_validasi ?? $b->status ?? 'disetujui'),
                 ];
             })
             ->values()
@@ -131,31 +156,23 @@ class AdminDashboardController extends Controller
             'logBuku',
             'genres'
         ));
-
     }
 
-    /**
-     * Membuat rekap total (kumulatif) untuk minggu, bulan, dan tahun berjalan.
-     * Titik yang belum terjadi (tanggal di masa depan) diisi null
-     * supaya garis berhenti di hari ini.
-     */
     private function rekap(callable $query): array
     {
         $sekarang = Carbon::now();
 
-        // --- Minggu ini: Senin s/d Minggu ---
         $minggu = [];
         $hari = $sekarang->copy()->startOfWeek(Carbon::MONDAY);
         for ($i = 0; $i < 7; $i++) {
             $minggu[] = [
-                'label' => $hari->locale('id')->isoFormat('ddd'),       // Sen, Sel, ...
+                'label' => $hari->locale('id')->isoFormat('ddd'),
                 'mulai' => $hari->copy()->startOfDay(),
                 'akhir' => $hari->copy()->endOfDay(),
             ];
             $hari->addDay();
         }
 
-        // --- Bulan ini: per 7 hari (Minggu 1, Minggu 2, ...) ---
         $bulan = [];
         $awalBulan  = $sekarang->copy()->startOfMonth();
         $akhirBulan = $sekarang->copy()->endOfMonth();
@@ -169,12 +186,11 @@ class AdminDashboardController extends Controller
             ];
         }
 
-        // --- Tahun ini: Januari s/d Desember ---
         $tahun = [];
         for ($m = 1; $m <= 12; $m++) {
             $awal = Carbon::create($sekarang->year, $m, 1);
             $tahun[] = [
-                'label' => $awal->locale('id')->isoFormat('MMM'),       // Jan, Feb, ...
+                'label' => $awal->locale('id')->isoFormat('MMM'),
                 'mulai' => $awal->copy()->startOfMonth(),
                 'akhir' => $awal->copy()->endOfMonth(),
             ];
@@ -187,33 +203,30 @@ class AdminDashboardController extends Controller
         ];
     }
 
-    /**
-     * Hitung total data sampai akhir tiap titik.
-     */
-   private function hitung(callable $query, array $titik, Carbon $sekarang): array
-{
-    $labels = [];
-    $data   = [];
+    private function hitung(callable $query, array $titik, Carbon $sekarang): array
+    {
+        $labels = [];
+        $data   = [];
 
-    $tabel = $query()->from;
-    $punyaKolomTanggal = Schema::hasColumn($tabel, self::KOLOM_TANGGAL);
+        $tabel = $query()->from;
+        $punyaKolomTanggal = Schema::hasColumn($tabel, self::KOLOM_TANGGAL);
 
-    foreach ($titik as $t) {
-        $labels[] = $t['label'];
+        foreach ($titik as $t) {
+            $labels[] = $t['label'];
 
-        if ($t['mulai']->gt($sekarang)) {
-            $data[] = null; // belum terjadi
-            continue;
+            if ($t['mulai']->gt($sekarang)) {
+                $data[] = null;
+                continue;
+            }
+
+            if ($punyaKolomTanggal) {
+                $batas  = $t['akhir']->gt($sekarang) ? $sekarang : $t['akhir'];
+                $data[] = $query()->where(self::KOLOM_TANGGAL, '<=', $batas)->count();
+            } else {
+                $data[] = $query()->count();
+            }
         }
 
-        if ($punyaKolomTanggal) {
-            $batas  = $t['akhir']->gt($sekarang) ? $sekarang : $t['akhir'];
-            $data[] = $query()->where(self::KOLOM_TANGGAL, '<=', $batas)->count();
-        } else {
-            $data[] = $query()->count();
-        }
+        return compact('labels', 'data');
     }
-
-    return compact('labels', 'data');
-}
 }

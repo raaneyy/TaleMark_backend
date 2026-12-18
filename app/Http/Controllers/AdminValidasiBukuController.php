@@ -96,7 +96,7 @@ class AdminValidasiBukuController extends Controller
         return redirect()->route('admin.validasi-buku', ['edit' => $id]);
     }
 
-    public function store(Request $request)
+public function store(Request $request)
     {
         $request->validate([
             'judul'        => 'required|string|max:255',
@@ -105,6 +105,7 @@ class AdminValidasiBukuController extends Controller
             'isbn'         => 'required|string|max:20|unique:buku,isbn',
             'kategori'     => 'required|string|max:100',
             'format'       => 'required|string|max:50',
+            'country'      => 'nullable|string|max:100',
             'halaman'      => 'nullable|integer|min:1|max:10000',
             'tahun_terbit' => 'nullable|digits:4',
             'sinopsis'     => 'nullable|string|max:1000',
@@ -154,6 +155,10 @@ class AdminValidasiBukuController extends Controller
             $dataInsert['format'] = $request->input('format');
         }
 
+        if (Schema::hasColumn('buku', 'country')) {
+            $dataInsert['country'] = $request->filled('country') ? trim($request->input('country')) : null;
+        }
+
         if (Schema::hasColumn('buku', 'created_at')) {
             $dataInsert['created_at'] = now();
         }
@@ -167,6 +172,7 @@ class AdminValidasiBukuController extends Controller
             ->route('admin.validasi-buku')
             ->with('success', '“' . $request->judul . '” berhasil ditambahkan ke katalog.');
     }
+
 
     public function update(Request $request, $id)
     {
@@ -256,6 +262,39 @@ class AdminValidasiBukuController extends Controller
             ->route('admin.validasi-buku')
             ->with('success', 'Buku berhasil dihapus dari katalog.');
     }
+
+        public function bulkDestroy(Request $request)
+    {
+        $request->validate([
+            'ids'   => 'required|array|min:1',
+            'ids.*' => 'integer',
+        ]);
+
+        $ids  = $request->input('ids', []);
+        $list = DB::table('buku')->whereIn('id_buku', $ids)->get();
+
+        if ($list->isNotEmpty()) {
+            $kolomCover = collect(['cover', 'sampul', 'image', 'gambar'])
+                ->first(fn ($c) => Schema::hasColumn('buku', $c));
+
+            if ($kolomCover) {
+                foreach ($list as $buku) {
+                    if (!empty($buku->{$kolomCover}) && file_exists(public_path($buku->{$kolomCover}))) {
+                        @unlink(public_path($buku->{$kolomCover}));
+                    }
+                }
+            }
+
+            DB::table('buku')->whereIn('id_buku', $ids)->delete();
+        }
+
+        $jumlah = $list->count();
+
+        return redirect()
+            ->route('admin.validasi-buku')
+            ->with('success', $jumlah . ' buku berhasil dihapus dari katalog.');
+    }
+
 
     public function approve($id)
     {

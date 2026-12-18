@@ -208,13 +208,16 @@
         }
         .log-header {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
             justify-content: space-between;
             align-items: flex-start;
-            gap: 12px 16px;
+            gap: 16px;
             margin-bottom: 20px;
         }
-        .log-header-left { min-width: 0; }
+        .log-header-left {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
         .log-periode-text {
             margin-top: 4px;
             font-size: 13px;
@@ -222,7 +225,8 @@
         }
         .log-header-right {
             display: flex;
-            flex-wrap: wrap;
+            flex-wrap: nowrap;
+            flex-shrink: 0;
             gap: 10px;
             align-items: center;
             justify-content: flex-end;
@@ -432,6 +436,7 @@
                 border: 0;
                 padding: 20px 16px;
             }
+            
             .log-header-right { width: 100%; justify-content: flex-start; }
             .log-header-right .chart-filter { width: 100%; }
             .log-summary-value { font-size: 24px; }
@@ -666,15 +671,10 @@
             <div class="log-header">
                 <div class="log-header-left">
                     <p class="chart-section-label">Detail Log Analitik</p>
-                    <h2 class="chart-card-title" id="logJudul">Riwayat Pengguna &amp; Buku</h2>
+                    <h2 class="chart-card-title" id="logJudul">Riwayat Pengguna</h2>
                     <p class="log-periode-text" id="logPeriodeText"></p>
                 </div>
                 <div class="log-header-right">
-                    {{-- Tab data --}}
-                    <div class="chart-filter" id="logTab">
-                        <button type="button" class="chart-filter-btn active" data-tab="pengguna">Pengguna</button>
-                        <button type="button" class="chart-filter-btn" data-tab="buku">Buku</button>
-                    </div>
                     {{-- Filter periode --}}
                     <div class="chart-filter" id="logPeriode">
                         <button type="button" class="chart-filter-btn active" data-periode="minggu">Minggu</button>
@@ -954,6 +954,7 @@
         // Susunan kolom & status untuk tiap tab
         const logConfig = {
             pengguna: {
+                judul: 'Riwayat Pengguna',
                 kolomTanggal: 'daftar',
                 placeholder: 'Cari nama atau username…',
                 status: ['aktif', 'nonaktif', 'dibanned'],
@@ -967,13 +968,15 @@
                 cari: r => (r.nama + ' ' + r.username).toLowerCase(),
                 csv: { header: ['Nama', 'Username', 'Tanggal Daftar', 'Aktif Terakhir', 'Status'], baris: r => [r.nama, r.username, r.daftar, r.login, r.status] },
                 ringkasan: (rows) => [
-                    { label: 'Pendaftar Baru',  nilai: rows.length, catatan: 'akun terdaftar' },
-                    { label: 'Masih Aktif',     nilai: rows.filter(r => r.status === 'aktif').length, catatan: 'dari pendaftar baru' },
-                    { label: 'Nonaktif / Banned', nilai: rows.filter(r => r.status !== 'aktif').length, catatan: 'perlu ditinjau' },
+                    { label: 'Pendaftar Baru',       nilai: rows.length, catatan: 'akun terdaftar' },
                     { label: 'Total Pengguna Aktif', nilai: logData.pengguna.filter(r => r.status === 'aktif').length, catatan: 'seluruh platform' },
+                    { label: 'Nonaktif',             nilai: logData.pengguna.filter(r => r.status === 'nonaktif').length, catatan: 'tidak aktif > 30 hari' },
+                    { label: 'Dibanned',             nilai: logData.pengguna.filter(r => r.status === 'dibanned').length, catatan: 'akun diblokir' },
                 ],
+
             },
             buku: {
+                judul: 'Riwayat Buku',
                 kolomTanggal: 'tanggal',
                 placeholder: 'Cari judul, penulis, atau pengaju…',
                 status: ['disetujui', 'menunggu', 'ditolak'],
@@ -988,11 +991,12 @@
                 cari: r => (r.judul + ' ' + r.penulis + ' ' + r.pengaju).toLowerCase(),
                 csv: { header: ['Judul', 'Penulis', 'Genre', 'Pengaju', 'Tanggal Masuk', 'Status'], baris: r => [r.judul, r.penulis, r.genre, r.pengaju, r.tanggal, r.status] },
                 ringkasan: (rows) => [
-                    { label: 'Buku Masuk',        nilai: rows.length, catatan: 'pengajuan judul' },
+                    { label: 'Total Semua Buku',  nilai: logData.buku.length, catatan: 'seluruh platform' },
                     { label: 'Disetujui',         nilai: rows.filter(r => r.status === 'disetujui').length, catatan: 'masuk katalog' },
                     { label: 'Menunggu Validasi', nilai: rows.filter(r => r.status === 'menunggu').length, catatan: 'belum diperiksa' },
                     { label: 'Ditolak',           nilai: rows.filter(r => r.status === 'ditolak').length, catatan: 'tidak lolos kurasi' },
                 ],
+
             },
         };
 
@@ -1116,7 +1120,7 @@
             logState.cari = '';
             logState.halaman = 1;
             document.getElementById('logCari').value = '';
-            aktifkanTombol('logTab', 'tab', tab);
+            document.getElementById('logJudul').textContent = logConfig[tab].judul;
             isiStatusSelect();
             renderLog();
         }
@@ -1145,9 +1149,6 @@
         }
 
         if (document.getElementById('detail-log')) {
-            document.querySelectorAll('#logTab .chart-filter-btn').forEach(b =>
-                b.addEventListener('click', () => gantiTab(b.dataset.tab)));
-
             document.querySelectorAll('#logPeriode .chart-filter-btn').forEach(b =>
                 b.addEventListener('click', () => gantiPeriode(b.dataset.periode)));
 
@@ -1177,7 +1178,7 @@
                 const isi = [cfg.csv.header, ...dataTersaring().map(cfg.csv.baris)]
                     .map(baris => baris.map(sel).join(','))
                     .join('\r\n');
-                const blob = new Blob(['﻿' + isi], { type: 'text/csv;charset=utf-8;' });
+                const blob = new Blob(['\uFEFF' + isi], { type: 'text/csv;charset=utf-8;' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
