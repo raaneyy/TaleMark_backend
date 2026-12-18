@@ -124,6 +124,20 @@ class PostApiController extends Controller
             }
         }
 
+        // Ambil status laporan milik pengguna yang sedang login saja (menjaga kerahasiaan pelapor)
+        $myReports = [];
+        if (!empty($postIds)) {
+            $reports = DB::table('laporan')
+                ->where('id_user', $user->id)
+                ->whereIn('id_post', $postIds)
+                ->select('id_post', 'status_laporan')
+                ->get();
+
+            foreach ($reports as $rep) {
+                $myReports[$rep->id_post] = $rep->status_laporan;
+            }
+        }
+
         $hasil = [];
         foreach ($posts as $item) {
             if (!empty($item->author_username)) {
@@ -151,6 +165,8 @@ class PostApiController extends Controller
                 'likes_count' => (int) ($likeCounts[$item->id_post] ?? 0),
                 'is_liked' => isset($myLikes[$item->id_post]),
                 'is_owner' => ((int) $item->id_user === (int) $user->id),
+                'is_reported' => isset($myReports[$item->id_post]),
+                'report_status' => $myReports[$item->id_post] ?? null,
             ];
         }
 

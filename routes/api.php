@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\FavoriteApiController;
 use App\Http\Controllers\Api\LibraryBookController;
 use App\Http\Controllers\Api\PostApiController;
 use App\Http\Controllers\Api\RecommendationController;
+use App\Http\Controllers\Api\ReportApiController;
 use App\Http\Controllers\Api\ReviewApiController;
 use App\Http\Controllers\Api\UserBookController;
 use App\Http\Controllers\ReadingStatisticController;
@@ -80,6 +81,7 @@ Route::middleware([
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);
     Route::post('/posts/{idPost}/like', [PostApiController::class, 'toggleLike']);
+    Route::post('/posts/{idPost}/report', [ReportApiController::class, 'storePostReport']);
     // komentar pada postingan
     Route::get('/posts/{idPost}/comments', [CommentApiController::class, 'index']);
     Route::post('/posts/{idPost}/comments', [CommentApiController::class, 'store']);
