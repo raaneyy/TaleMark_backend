@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BlockHelper;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,15 @@ class CommentApiController extends Controller
         }
     }
 
+    // Mengambil ID penulis dari baris balasan jika membawa format |#id (null untuk balasan lama)
+    private function extractReplyUserId(string $line): ?int
+    {
+        if (preg_match('/^.+?\s*\[\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\|#(\d+)\]:\s*/', $line, $m)) {
+            return (int) $m[1];
+        }
+        return null;
+    }
+
     // Mengecek apakah satu baris balasan dibuat oleh user yang sedang login
     private function isReplyOwner($line, $user)
     {
@@ -75,8 +85,8 @@ class CommentApiController extends Controller
         return $cleanAuthor !== '' && strtolower($cleanAuthor) === strtolower(trim((string) ($user->name ?? '')));
     }
 
-    // Memecah teks kolom 'reply' menjadi daftar balasan lengkap dengan status pemilik & suka
-    private function parseReplies($idKomentar, $replyRaw, $fallbackTimeAgo, $likeCounts, $myLikes, $currentUser)
+    // Memecah kolom 'reply' sambil menyaring akun terblokir TANPA menggeser nomor reply_index asli
+    private function parseReplies($idKomentar, $replyRaw, $fallbackTimeAgo, $likeCounts, $myLikes, $currentUser, array $blockedIds = [])
     {
         $replies = [];
         $text = trim((string) $replyRaw);
@@ -89,6 +99,13 @@ class CommentApiController extends Controller
         foreach ($lines as $line) {
             $line = trim($line);
             if ($line === '') {
+                continue;
+            }
+
+            // Hanya saring balasan yang membawa |#id agar tidak salah sasaran pada nama kembar
+            $replyUserId = $this->extractReplyUserId($line);
+            if ($replyUserId !== null && in_array($replyUserId, $blockedIds, true)) {
+                $index++; // Wajib tetap dinaikkan agar reply_index balasan berikutnya tetap asli
                 continue;
             }
 
@@ -125,7 +142,7 @@ class CommentApiController extends Controller
         return $replies;
     }
 
-    // 1. Mengambil semua komentar beserta jumlah hati dari database
+    // 1. Mengambil semua komentar beserta jumlah hati dari database (disaring dari akun terblokir)
     public function index(Request $request, $idPost)
     {
         $user = $request->user();
@@ -134,11 +151,8 @@ class CommentApiController extends Controller
         }
 
         $post = DB::table('post')->where('id_post', $idPost)->first();
-        if (!$post) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unggahan tidak ditemukan.',
-            ], 404);
+        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+            return BlockHelper::notAvailableResponse();
         }
 
         if ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id) {
@@ -148,9 +162,14 @@ class CommentApiController extends Controller
             ], 403);
         }
 
+        $blockedIds = BlockHelper::getBlockedUserIds((int) $user->id);
+
         $comments = DB::table('komentar')
             ->join('users', 'komentar.id_user', '=', 'users.id')
             ->where('komentar.id_post', $idPost)
+            ->when(!empty($blockedIds), function ($q) use ($blockedIds) {
+                $q->whereNotIn('komentar.id_user', $blockedIds);
+            })
             ->orderBy('komentar.created_at', 'asc')
             ->select(
                 'komentar.id_komentar',
@@ -205,7 +224,8 @@ class CommentApiController extends Controller
                     $timeAgo,
                     $likeCounts,
                     $myLikes,
-                    $user
+                    $user,
+                    $blockedIds
                 ),
                 'created_at' => $item->created_at,
                 'time_ago' => $timeAgo,
@@ -230,11 +250,8 @@ class CommentApiController extends Controller
         }
 
         $post = DB::table('post')->where('id_post', $idPost)->first();
-        if (!$post) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unggahan tidak ditemukan.',
-            ], 404);
+        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+            return BlockHelper::notAvailableResponse();
         }
 
         if ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id) {
@@ -277,19 +294,13 @@ class CommentApiController extends Controller
         }
 
         $komentar = DB::table('komentar')->where('id_komentar', $idKomentar)->first();
-        if (!$komentar) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Komentar tidak ditemukan.',
-            ], 404);
+        if (!$komentar || BlockHelper::isBlockedBetween((int) $user->id, (int) $komentar->id_user)) {
+            return BlockHelper::notAvailableResponse();
         }
 
         $post = DB::table('post')->where('id_post', $komentar->id_post)->first();
-        if (!$post) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unggahan tidak ditemukan.',
-            ], 404);
+        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+            return BlockHelper::notAvailableResponse();
         }
 
         if ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id) {
@@ -331,10 +342,7 @@ class CommentApiController extends Controller
 
         $komentar = DB::table('komentar')->where('id_komentar', $idKomentar)->first();
         if (!$komentar) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Komentar tidak ditemukan.',
-            ], 404);
+            return BlockHelper::notAvailableResponse();
         }
 
         $text = trim((string) ($komentar->reply ?? ''));
@@ -349,10 +357,7 @@ class CommentApiController extends Controller
 
         $idx = (int) $replyIndex;
         if ($idx < 0 || $idx >= count($validLines)) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Balasan komentar tidak ditemukan.',
-            ], 404);
+            return BlockHelper::notAvailableResponse();
         }
 
         if (!$this->isReplyOwner($validLines[$idx], $user)) {
@@ -362,7 +367,6 @@ class CommentApiController extends Controller
             ], 403);
         }
 
-        // Hapus baris balasan yang dipilih lalu simpan sisanya
         array_splice($validLines, $idx, 1);
         $updatedReply = count($validLines) > 0 ? implode("\n", $validLines) : null;
 
@@ -370,7 +374,6 @@ class CommentApiController extends Controller
             ->where('id_komentar', $idKomentar)
             ->update(['reply' => $updatedReply]);
 
-        // Hapus data suka untuk balasan yang dihapus, lalu geser indeks balasan setelahnya
         DB::table('komentar_likes')
             ->where('id_komentar', $idKomentar)
             ->where('reply_index', $idx)
@@ -403,15 +406,16 @@ class CommentApiController extends Controller
         }
 
         $komentar = DB::table('komentar')->where('id_komentar', $idKomentar)->first();
-        if (!$komentar) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Komentar tidak ditemukan.',
-            ], 404);
+        if (!$komentar || BlockHelper::isBlockedBetween((int) $user->id, (int) $komentar->id_user)) {
+            return BlockHelper::notAvailableResponse();
         }
 
         $post = DB::table('post')->where('id_post', $komentar->id_post)->first();
-        if (!$post || ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id)) {
+        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+            return BlockHelper::notAvailableResponse();
+        }
+
+        if ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id) {
             return response()->json([
                 'success' => false,
                 'message' => 'Kamu tidak memiliki izin menyukai komentar ini.',
@@ -422,6 +426,28 @@ class CommentApiController extends Controller
             'reply_index' => 'nullable|integer|min:-1',
         ]);
         $replyIndex = (int) ($validated['reply_index'] ?? -1);
+
+        // Jika menyukai balasan tertentu, pastikan balasan ada & bukan milik akun terblokir
+        if ($replyIndex >= 0) {
+            $text = trim((string) ($komentar->reply ?? ''));
+            $rawLines = $text === '' ? [] : preg_split("/\r\n|\n|\r/", $text);
+            $validLines = [];
+            foreach ($rawLines as $line) {
+                $trimmed = trim($line);
+                if ($trimmed !== '') {
+                    $validLines[] = $trimmed;
+                }
+            }
+
+            if (!isset($validLines[$replyIndex])) {
+                return BlockHelper::notAvailableResponse();
+            }
+
+            $replyUserId = $this->extractReplyUserId($validLines[$replyIndex]);
+            if ($replyUserId !== null && BlockHelper::isBlockedBetween((int) $user->id, $replyUserId)) {
+                return BlockHelper::notAvailableResponse();
+            }
+        }
 
         $existing = DB::table('komentar_likes')
             ->where('id_komentar', $idKomentar)
@@ -464,10 +490,7 @@ class CommentApiController extends Controller
 
         $komentar = DB::table('komentar')->where('id_komentar', $idKomentar)->first();
         if (!$komentar) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Komentar tidak ditemukan.',
-            ], 404);
+            return BlockHelper::notAvailableResponse();
         }
 
         if ((int) $komentar->id_user !== (int) $user->id) {

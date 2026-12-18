@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BlockHelper;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -55,6 +56,8 @@ class PostApiController extends Controller
         if (($user->status_akun ?? 'aktif') !== 'aktif') {
             return $this->blockedResponse();
         }
+        $blockedIds = BlockHelper::getBlockedUserIds((int) $user->id);
+        $blockedByMeIds = BlockHelper::getBlockedByMeIds((int) $user->id);
 
         $posts = DB::table('post')
             ->join('users', 'post.id_user', '=', 'users.id')
@@ -63,6 +66,9 @@ class PostApiController extends Controller
             ->where(function ($query) use ($user) {
                 $query->where('post.post_status', 'public')
                       ->orWhere('post.id_user', $user->id);
+            })
+            ->when(!empty($blockedIds), function ($query) use ($blockedIds) {
+                $query->whereNotIn('post.id_user', $blockedIds);
             })
             ->orderBy('post.created_at', 'desc')
             ->select(
@@ -83,30 +89,45 @@ class PostApiController extends Controller
             ->get();
 
         // Hitung total komentar utama + seluruh balasan (reply) untuk setiap postingan
-        $commentCounts = [];
-        $allComments = DB::table('komentar')
-            ->select('id_post', 'reply')
-            ->get();
-
-        foreach ($allComments as $c) {
-            $jumlah = 1; // Hitung 1 untuk komentar utama
-
-            // Jika kolom reply ada isinya, hitung tiap baris balasan yang tidak kosong
-            $replyText = trim((string) ($c->reply ?? ''));
-            if ($replyText !== '') {
-                $lines = preg_split("/\r\n|\n|\r/", $replyText);
-                foreach ($lines as $line) {
-                    if (trim($line) !== '') {
-                        $jumlah++;
-                    }
-                }
-            }
-
-            $commentCounts[$c->id_post] = ($commentCounts[$c->id_post] ?? 0) + $jumlah;
-        }
-
-        // Ambil jumlah suka dan status suka user login untuk semua postingan sekaligus
         $postIds = $posts->pluck('id_post')->all();
+
+   // Hitung total komentar utama + balasan (tidak menghitung akun yang saling diblokir)
+   $commentCounts = [];
+   if (!empty($postIds)) {
+       $allComments = DB::table('komentar')
+           ->whereIn('id_post', $postIds)
+           ->when(!empty($blockedIds), function ($q) use ($blockedIds) {
+               $q->whereNotIn('id_user', $blockedIds);
+           })
+           ->select('id_post', 'reply')
+           ->get();
+
+       foreach ($allComments as $c) {
+           $jumlah = 1; // Hitung 1 untuk komentar utama
+
+           $replyText = trim((string) ($c->reply ?? ''));
+           if ($replyText !== '') {
+               $lines = preg_split("/\r\n|\n|\r/", $replyText);
+               foreach ($lines as $line) {
+                   $trimmed = trim($line);
+                   if ($trimmed === '') {
+                       continue;
+                   }
+                   // Saring balasan yang membawa |#id milik akun terblokir
+                   if (
+                       !empty($blockedIds) &&
+                       preg_match('/^.+?\s*\[\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\|#(\d+)\]:\s*/', $trimmed, $m) &&
+                       in_array((int) $m[1], $blockedIds, true)
+                   ) {
+                       continue;
+                   }
+                   $jumlah++;
+               }
+           }
+
+           $commentCounts[$c->id_post] = ($commentCounts[$c->id_post] ?? 0) + $jumlah;
+       }
+   }
         $likeCounts = [];
         $myLikes = [];
 
@@ -170,11 +191,18 @@ class PostApiController extends Controller
             ];
         }
 
-        return response()->json([
-            'success' => true,
-            'total' => count($hasil),
-            'data' => $hasil,
-        ]);
+    //cek apakah Feed kosong karena ada unggahan publik milik akun yang diblokir user login
+      $hiddenByBlock = empty($hasil) && !empty($blockedByMeIds) && DB::table('post')
+          ->where('post_status', 'public')
+          ->whereIn('id_user', $blockedByMeIds)
+          ->exists();
+
+      return response()->json([
+          'success' => true,
+          'total' => count($hasil),
+          'hidden_by_block' => $hiddenByBlock,
+          'data' => $hasil,
+      ]);
     }
 
     // Membuat unggahan baru
@@ -295,12 +323,9 @@ class PostApiController extends Controller
      }
 
      $post = DB::table('post')->where('id_post', $idPost)->first();
-     if (!$post) {
-         return response()->json([
-             'success' => false,
-             'message' => 'Unggahan tidak ditemukan.',
-         ], 404);
-     }
+     if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+       return BlockHelper::notAvailableResponse();
+    }
 
      if ($post->post_status === 'privat' && (int) $post->id_user !== (int) $user->id) {
          return response()->json([

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\BlockApiController;
 use App\Http\Controllers\Api\BookApiController;
 use App\Http\Controllers\Api\BookController;
 use App\Http\Controllers\Api\BookSearchController;
@@ -89,4 +90,8 @@ Route::middleware([
     Route::delete('/comments/{idKomentar}/reply/{replyIndex}', [CommentApiController::class, 'destroyReply']);
     Route::post('/comments/{idKomentar}/like', [CommentApiController::class, 'toggleLike']);
     Route::delete('/comments/{idKomentar}', [CommentApiController::class, 'destroy']);
+    // blokir pengguna
+    Route::get('/blocked-users', [BlockApiController::class, 'index']);
+    Route::post('/users/{idUser}/block', [BlockApiController::class, 'store']);
+    Route::delete('/users/{idUser}/block', [BlockApiController::class, 'destroy']);
 });

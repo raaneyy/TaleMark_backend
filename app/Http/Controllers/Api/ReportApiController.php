@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BlockHelper;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -77,11 +78,8 @@ class ReportApiController extends Controller
             )
             ->first();
 
-        if (!$post) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Postingan ini sudah tidak ada atau telah dihapus.',
-            ], 404);
+        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+         return BlockHelper::notAvailableResponse();
         }
 
         //authorization, langkah keamanan, tidak boleh melaporkan postingan milik sendiri
