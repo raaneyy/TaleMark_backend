@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\AccountApiController;
+use App\Http\Controllers\Api\PostInteractionController;
 use App\Http\Controllers\Api\AuthApiController;
 use App\Http\Controllers\Api\BookApiController;
 use App\Http\Controllers\Api\BookController;
@@ -78,6 +80,25 @@ Route::middleware([
     Route::post('/posts', [PostApiController::class, 'store']);
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);
+
+    // Halaman Account
+    Route::get('/account/profile', [AccountApiController::class, 'profile']);
+    Route::put('/account/profile', [AccountApiController::class, 'updateProfile']);
+    Route::put('/account/password', [AccountApiController::class, 'changePassword']);
+    Route::get('/account/feed', [AccountApiController::class, 'feed']);
+    Route::get('/account/notifications', [AccountApiController::class, 'notifications']);
+    Route::put('/account/notifications/read-all', [AccountApiController::class, 'markAllNotificationsRead']);
+    Route::put('/account/notifications/{id}/read', [AccountApiController::class, 'markNotificationRead']);
+    Route::get('/account/followers', [AccountApiController::class, 'followers']);
+    Route::get('/account/following', [AccountApiController::class, 'following']);
+    Route::post('/users/{userId}/follow', [AccountApiController::class, 'toggleFollow']);
+
+    // Interaksi postingan
+    Route::post('/posts/{id}/like', [PostInteractionController::class, 'like']);
+    Route::post('/posts/{id}/bookmark', [PostInteractionController::class, 'bookmark']);
+    Route::post('/posts/{id}/share', [PostInteractionController::class, 'share']);
+    Route::get('/posts/{id}/comments', [PostInteractionController::class, 'comments']);
+    Route::post('/posts/{id}/comments', [PostInteractionController::class, 'addComment']);
 
     // Statistik membaca (cukup satu kali di sini)
     Route::get('/reading-statistics', [ReadingStatisticController::class, 'index'])
