@@ -81,10 +81,15 @@ Route::middleware([
     Route::get('/posts', [PostApiController::class, 'index']);
     Route::get('/posts/search', [PostApiController::class, 'search'])
         ->middleware('throttle:30,1');
+    Route::get('/posts/my-books', [PostApiController::class, 'myLibraryBooks']);
+    Route::get('/posts/catalog-books', [PostApiController::class, 'catalogBooks']);
     Route::post('/posts', [PostApiController::class, 'store']);
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);
     Route::post('/posts/{idPost}/like', [PostApiController::class, 'toggleLike']);
+    Route::post('/posts/{idPost}/save', [PostApiController::class, 'toggleSave'])
+        ->whereNumber('idPost');
+    Route::get('/saved-posts', [PostApiController::class, 'savedPosts']);
     Route::post('/posts/{idPost}/report', [ReportApiController::class, 'storePostReport']);
     // komentar pada postingan
     Route::get('/posts/{idPost}/comments', [CommentApiController::class, 'index']);
