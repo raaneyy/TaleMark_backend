@@ -158,39 +158,46 @@ class AdminDashboardController extends Controller
         ));
     }
 
-    private function rekap(callable $query): array
+       private function rekap(callable $query): array
     {
         $sekarang = Carbon::now();
+        $locale   = app()->getLocale() === 'en' ? 'en' : 'id';
 
+        // 1. Tab Minggu: Senin - Minggu (7 hari)
         $minggu = [];
         $hari = $sekarang->copy()->startOfWeek(Carbon::MONDAY);
         for ($i = 0; $i < 7; $i++) {
             $minggu[] = [
-                'label' => $hari->locale('id')->isoFormat('ddd'),
+                'label' => $hari->copy()->locale($locale)->isoFormat('ddd'),
                 'mulai' => $hari->copy()->startOfDay(),
                 'akhir' => $hari->copy()->endOfDay(),
             ];
             $hari->addDay();
         }
 
+        // 2. Tab Bulan: 4 Minggu (Minggu 1–3 masing-masing 7 hari, Minggu 4 sampai akhir bulan)
         $bulan = [];
         $awalBulan  = $sekarang->copy()->startOfMonth();
         $akhirBulan = $sekarang->copy()->endOfMonth();
-        $ke = 1;
-        for ($mulai = $awalBulan->copy(); $mulai->lte($akhirBulan); $mulai->addDays(7)) {
-            $akhir = $mulai->copy()->addDays(6)->endOfDay();
+        for ($ke = 1; $ke <= 4; $ke++) {
+            $mulai = $awalBulan->copy()->addDays(($ke - 1) * 7)->startOfDay();
+            $akhir = ($ke === 4)
+                ? $akhirBulan->copy()->endOfDay()
+                : $mulai->copy()->addDays(6)->endOfDay();
+
             $bulan[] = [
-                'label' => 'Minggu ' . $ke++,
-                'mulai' => $mulai->copy(),
+                'label' => __('Minggu ' . $ke),
+                'mulai' => $mulai,
                 'akhir' => $akhir->gt($akhirBulan) ? $akhirBulan->copy() : $akhir,
             ];
         }
 
+        // 3. Tab Tahun: Jan - Des (12 bulan)
         $tahun = [];
         for ($m = 1; $m <= 12; $m++) {
             $awal = Carbon::create($sekarang->year, $m, 1);
             $tahun[] = [
-                'label' => $awal->locale('id')->isoFormat('MMM'),
+                'label' => $awal->copy()->locale($locale)->isoFormat('MMM'),
                 'mulai' => $awal->copy()->startOfMonth(),
                 'akhir' => $awal->copy()->endOfMonth(),
             ];
@@ -202,6 +209,7 @@ class AdminDashboardController extends Controller
             'tahun'  => $this->hitung($query, $tahun, $sekarang),
         ];
     }
+
 
     private function hitung(callable $query, array $titik, Carbon $sekarang): array
     {

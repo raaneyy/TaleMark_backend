@@ -111,4 +111,18 @@ class AdminProfilController extends Controller
         return redirect()->route('admin.profil')
             ->with('success', 'Profil berhasil disimpan.');
     }
+
+        public function updateBahasa(Request $request)
+    {
+        $request->validate([
+            'bahasa' => 'required|in:id,en',
+        ]);
+
+        session(['bahasa' => $request->bahasa]);
+
+        return back()->with('success', $request->bahasa === 'en'
+            ? 'Language changed to English.'
+            : 'Bahasa berhasil diubah ke Bahasa Indonesia.');
+    }
+
 }

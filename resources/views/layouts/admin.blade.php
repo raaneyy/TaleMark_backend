@@ -3,14 +3,14 @@
      Dipakai oleh semua halaman admin dengan @extends('layouts.admin')
 --}}
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     {{-- Judul tab diisi dari masing-masing halaman --}}
-    <title>@yield('title', 'Admin') — TaleMark</title>
-    <meta name="description" content="TaleMark Curatorial Desk — Panel administrasi kurasi buku dan statistik platform.">
+    <title>@yield('title', __('Admin')) — TaleMark</title>
+    <meta name="description" content="{{ __('TaleMark Curatorial Desk — Panel administrasi kurasi buku dan statistik platform.') }}">
 
     {{-- Google Fonts: Newsreader + Inter --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,20 +33,20 @@
     {{-- =============================================
          SIDEBAR
          ============================================= --}}
-    <aside class="sidebar" id="sidebar" role="navigation" aria-label="Menu admin">
+    <aside class="sidebar" id="sidebar" role="navigation" aria-label="{{ __('Menu admin') }}">
 
         {{-- Logo --}}
         <div class="sidebar-logo">
             <img src="{{ asset('images/talemark.jpeg') }}" alt="TaleMark" class="sidebar-logo-img">
             <div class="sidebar-logo-text">
                 <span class="brand-name">TaleMark</span>
-                <span class="brand-sub">Dashboard </span>
+                <span class="brand-sub">{{ __('Dashboard') }}</span>
             </div>
         </div>
 
         {{-- Navigasi --}}
         <nav class="sidebar-nav">
-            <p class="sidebar-group-label">Sistem Redaksi</p>
+            <p class="sidebar-group-label">{{ __('Sistem Redaksi') }}</p>
             <ul class="sidebar-menu">
 
                 {{-- Menu statistik --}}
@@ -59,7 +59,7 @@
                                 <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
                             </svg>
                         </span>
-                        Statistik 
+                        {{ __('Statistik') }}
                     </a>
                 </li>
 
@@ -75,7 +75,7 @@
                                 <path d="M13 12.5L15.5 15L19 9.5"/>
                             </svg>
                         </span>
-                        Validasi Buku
+                        {{ __('Validasi Buku') }}
                     </a>
                 </li>
 
@@ -89,7 +89,7 @@
                                 <path d="M6.5 16.5C8.5 14.8 10.2 14.5 12 14.5C13.8 14.5 15.5 14.8 17.5 16.5"/>
                             </svg>
                         </span>
-                        Laporan
+                        {{ __('Laporan') }}
                     </a>
                 </li>
 
@@ -106,12 +106,11 @@
                                 <line x1="17" y1="17.5" x2="20.5" y2="20"/>
                             </svg>
                         </span>
-                        Notifikasi
+                        {{ __('Notifikasi') }}
                     </a>
                 </li>
             </ul>
         </nav>
-
 
     </aside>
     {{-- /sidebar --}}
@@ -125,7 +124,7 @@
         <header class="topbar" role="banner">
 
             {{-- Tombol hamburger (hanya muncul di layar kecil) --}}
-            <button class="topbar-hamburger" id="btnHamburger" aria-label="Buka menu">
+            <button class="topbar-hamburger" id="btnHamburger" aria-label="{{ __('Buka menu') }}">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
                 </svg>
@@ -136,7 +135,7 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
                 </svg>
-                <span id="topbarCurrentDate">{{ \Carbon\Carbon::now('Asia/Jakarta')->locale('id')->translatedFormat('l, j F Y') }}</span>
+                <span id="topbarCurrentDate">{{ \Carbon\Carbon::now('Asia/Jakarta')->locale(app()->getLocale())->translatedFormat('l, j F Y') }}</span>
             </div>
 
             {{-- Info pengguna di kanan --}}
@@ -146,9 +145,9 @@
 
                 {{-- Nama & foto admin → buka halaman Setting Akun --}}
                 <a href="{{ route('admin.profil') }}" class="topbar-username" style="text-decoration:none">{{ strtoupper($adminLogin->nama ?? 'Agus') }}</a>
-                <a href="{{ route('admin.profil') }}" class="topbar-user-btn" aria-label="Setting akun" style="text-decoration:none;overflow:hidden">
+                <a href="{{ route('admin.profil') }}" class="topbar-user-btn" aria-label="{{ __('Setting akun') }}" style="text-decoration:none;overflow:hidden">
                     @if (!empty($adminLogin->foto))
-                        <img src="{{ asset('storage/' . $adminLogin->foto) }}" alt="Foto profil" style="width:100%;height:100%;object-fit:cover;border-radius:50%">
+                        <img src="{{ asset('storage/' . $adminLogin->foto) }}" alt="{{ __('Foto profil') }}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">
                     @else
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
@@ -183,14 +182,16 @@
 {{-- JavaScript toggle sidebar & modal teleport --}}
 <script src="{{ asset('js/admin-layout.js') }}?v={{ file_exists(public_path('js/admin-layout.js')) ? filemtime(public_path('js/admin-layout.js')) : time() }}"></script>
 
-{{-- Auto-update tanggal topbar mengikuti hari & tanggal sekarang (WIB) --}}
+{{-- Auto-update tanggal topbar mengikuti bahasa & tanggal sekarang (WIB) --}}
 <script>
     (function () {
         const dateEl = document.getElementById('topbarCurrentDate');
         if (!dateEl) return;
 
+        const locale = @json(app()->getLocale() === 'en' ? 'en-US' : 'id-ID');
+
         function updateTopbarDate() {
-            dateEl.textContent = new Intl.DateTimeFormat('id-ID', {
+            dateEl.textContent = new Intl.DateTimeFormat(locale, {
                 timeZone: 'Asia/Jakarta',
                 weekday: 'long',
                 day: 'numeric',

@@ -16,6 +16,7 @@ class AdminValidasiBukuController extends Controller
         $kolomPenerbit = collect(['penerbit', 'publisher'])->first(fn ($c) => Schema::hasColumn('buku', $c));
         $kolomFormat   = collect(['format'])->first(fn ($c) => Schema::hasColumn('buku', $c));
         $punyaCreated  = Schema::hasColumn('buku', 'created_at');
+        $locale        = app()->getLocale() === 'en' ? 'en' : 'id';
 
         $rows = DB::table('buku')
             ->leftJoin('users', 'buku.id_user', '=', 'users.id')
@@ -23,7 +24,7 @@ class AdminValidasiBukuController extends Controller
             ->orderByDesc('buku.id_buku')
             ->get();
 
-        $bukuPengajuan = $rows->map(function ($b) use ($kolomCover, $kolomPenerbit, $kolomFormat, $punyaCreated) {
+        $bukuPengajuan = $rows->map(function ($b) use ($kolomCover, $kolomPenerbit, $kolomFormat, $punyaCreated, $locale) {
             $statusDb = strtolower($b->status_validasi ?? 'pending');
             $statusUi = match ($statusDb) {
                 'disetujui' => 'disetujui',
@@ -41,23 +42,23 @@ class AdminValidasiBukuController extends Controller
                 $username = Str::before($b->email_user ?? 'user', '@');
                 $pengaju  = "{$b->nama_user} (@{$username})";
             } else {
-                $pengaju = 'Admin (manual)';
+                $pengaju = __('Admin (manual)');
             }
 
             $tanggal = ($punyaCreated && !empty($b->created_at))
-                ? Carbon::parse($b->created_at)->locale('id')->isoFormat('D MMM YYYY')
+                ? Carbon::parse($b->created_at)->locale($locale)->isoFormat('D MMM YYYY')
                 : (!empty($b->release_date) ? Carbon::parse($b->release_date)->format('Y') : '-');
 
             $formatLabel = ($kolomFormat && !empty($b->{$kolomFormat}))
                 ? $b->{$kolomFormat}
-                : (!empty($b->page) ? $b->page . ' H' : 'Paperback');
+                : (!empty($b->page) ? $b->page . ' ' . __('H') : 'Paperback');
 
             return [
                 'id'           => $b->id_buku,
-                'judul'        => $b->book_name ?? 'Tanpa Judul',
+                'judul'        => $b->book_name ?? __('Tanpa Judul'),
                 'penulis'      => $b->author ?? '-',
-                'kategori'     => $b->genre ?? 'Umum',
-                'penerbit'     => ($kolomPenerbit && !empty($b->{$kolomPenerbit})) ? $b->{$kolomPenerbit} : 'Katalog TaleMark',
+                'kategori'     => __($b->genre ?? 'Umum'),
+                'penerbit'     => ($kolomPenerbit && !empty($b->{$kolomPenerbit})) ? $b->{$kolomPenerbit} : __('Katalog TaleMark'),
                 'format'       => $formatLabel,
                 'halaman'      => $b->page ?? '',
                 'tahun_terbit' => !empty($b->release_date) ? Carbon::parse($b->release_date)->format('Y') : '',
@@ -96,7 +97,7 @@ class AdminValidasiBukuController extends Controller
         return redirect()->route('admin.validasi-buku', ['edit' => $id]);
     }
 
-public function store(Request $request)
+    public function store(Request $request)
     {
         $request->validate([
             'judul'        => 'required|string|max:255',
@@ -111,7 +112,7 @@ public function store(Request $request)
             'sinopsis'     => 'nullable|string|max:1000',
             'sampul'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
-            'isbn.unique' => 'ISBN ini sudah terdaftar di katalog buku.',
+            'isbn.unique' => __('ISBN ini sudah terdaftar di katalog buku.'),
         ]);
 
         $pathSampul = null;
@@ -170,9 +171,8 @@ public function store(Request $request)
 
         return redirect()
             ->route('admin.validasi-buku')
-            ->with('success', '“' . $request->judul . '” berhasil ditambahkan ke katalog.');
+            ->with('success', __('“:judul” berhasil ditambahkan ke katalog.', ['judul' => $request->judul]));
     }
-
 
     public function update(Request $request, $id)
     {
@@ -180,7 +180,7 @@ public function store(Request $request)
         if (!$bukuLama) {
             return redirect()
                 ->route('admin.validasi-buku')
-                ->with('error', 'Data buku tidak ditemukan.');
+                ->with('error', __('Data buku tidak ditemukan.'));
         }
 
         $request->validate([
@@ -195,7 +195,7 @@ public function store(Request $request)
             'sinopsis'     => 'nullable|string|max:1000',
             'sampul'       => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ], [
-            'isbn.unique' => 'ISBN ini sudah digunakan oleh buku lain di katalog.',
+            'isbn.unique' => __('ISBN ini sudah digunakan oleh buku lain di katalog.'),
         ]);
 
         $dataUpdate = [
@@ -243,7 +243,7 @@ public function store(Request $request)
 
         return redirect()
             ->route('admin.validasi-buku')
-            ->with('success', 'Perubahan pada buku “' . $request->judul . '” berhasil disimpan.');
+            ->with('success', __('Perubahan pada buku “:judul” berhasil disimpan.', ['judul' => $request->judul]));
     }
 
     public function destroy($id)
@@ -260,10 +260,10 @@ public function store(Request $request)
 
         return redirect()
             ->route('admin.validasi-buku')
-            ->with('success', 'Buku berhasil dihapus dari katalog.');
+            ->with('success', __('Buku berhasil dihapus dari katalog.'));
     }
 
-        public function bulkDestroy(Request $request)
+    public function bulkDestroy(Request $request)
     {
         $request->validate([
             'ids'   => 'required|array|min:1',
@@ -292,9 +292,8 @@ public function store(Request $request)
 
         return redirect()
             ->route('admin.validasi-buku')
-            ->with('success', $jumlah . ' buku berhasil dihapus dari katalog.');
+            ->with('success', __(':jumlah buku berhasil dihapus dari katalog.', ['jumlah' => $jumlah]));
     }
-
 
     public function approve($id)
     {
@@ -315,7 +314,7 @@ public function store(Request $request)
 
         return redirect()
             ->route('admin.validasi-buku')
-            ->with('success', 'Pengajuan buku berhasil disetujui dan ditambahkan ke katalog.');
+            ->with('success', __('Pengajuan buku berhasil disetujui dan ditambahkan ke katalog.'));
     }
 
     public function reject(Request $request, $id)
@@ -342,6 +341,6 @@ public function store(Request $request)
 
         return redirect()
             ->route('admin.validasi-buku')
-            ->with('success', 'Pengajuan buku berhasil ditolak.');
+            ->with('success', __('Pengajuan buku berhasil ditolak.'));
     }
 }

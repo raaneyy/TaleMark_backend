@@ -1,10 +1,9 @@
 {{-- resources/views/admin/validasi-buku.blade.php
      Halaman Validasi & Kurasi Buku Manual Admin TaleMark
-     Tampilan frontend murni dengan data dummy lokal (backend dikerjakan terpisah)
 --}}
 @extends('layouts.admin')
 
-@section('title', 'Validasi & Tambah Buku Manual')
+@section('title', __('Validasi & Tambah Buku Manual'))
 
 {{-- CSS khusus halaman validasi buku --}}
 @section('styles')
@@ -414,7 +413,6 @@
         .btn-bulk-hapus:hover { background: #FEE2E2; border-color: #FCA5A5; }
         .btn-bulk-hapus[hidden] { display: none; }
 
-
         /* Pop-up konfirmasi hapus (ukuran kecil) */
         .tb-dialog.tb-dialog-sm { width: min(440px, 100%); }
         .tb-confirm-text {
@@ -472,39 +470,32 @@
             }
         }
     </style>
-
 @endsection
 
-{{-- Kolom pencarian di Topbar (sebelah kiri badge pengguna AGUS) --}}
+{{-- Kolom pencarian di Topbar --}}
 @section('topbar_search')
     <div class="topbar-search">
-        {{-- Ikon kaca pembesar --}}
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7.5"></circle>
             <line x1="16.5" y1="16.5" x2="21.5" y2="21.5"></line>
         </svg>
-        {{-- TODO: sambungkan ke fitur pencarian global backend --}}
-        <input type="text" placeholder="Cari ISBN, judul, kurator..." class="topbar-search-input" aria-label="Cari ISBN, judul, kurator">
+        <input type="text" placeholder="{{ __('Cari ISBN, judul, kurator...') }}" class="topbar-search-input" aria-label="{{ __('Cari ISBN, judul, kurator') }}">
     </div>
 @endsection
 
 @section('content')
 
-
-
 {{-- =============================================
      HEADER HALAMAN
      ============================================= --}}
 <div class="curation-header">
-    {{-- Judul besar serif --}}
-    <h1 class="curation-title">Validasi &amp; Tambah Buku Manual</h1>
+    <h1 class="curation-title">{{ __('Validasi & Tambah Buku Manual') }}</h1>
 
-    {{-- Tombol hitam: Kurasi Judul Baru (membuka pop-up tambah buku manual) --}}
     <button type="button" class="btn-kurasi" id="btnKurasiBaru">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
         </svg>
-        Penambahan Buku
+        {{ __('Penambahan Buku') }}
     </button>
 </div>
 
@@ -512,30 +503,28 @@
      BAR TAB DAN PENCARIAN
      ============================================= --}}
 <div class="filter-bar">
-    {{-- Grup tombol filter tab --}}
-    <div class="tab-group" role="tablist" aria-label="Filter status pengajuan">
+    <div class="tab-group" role="tablist" aria-label="{{ __('Filter status pengajuan') }}">
         <button type="button" class="tab-btn active" data-status="all" role="tab" aria-selected="true">
-            <span>Semua</span>
+            <span>{{ __('Semua') }}</span>
         </button>
 
         <button type="button" class="tab-btn" data-status="menunggu" role="tab" aria-selected="false">
-            <span>Menunggu Review</span>
+            <span>{{ __('Menunggu Review') }}</span>
             <span class="tab-badge">{{ $jumlahMenunggu }}</span>
         </button>
 
         <button type="button" class="tab-btn" data-status="disetujui" role="tab" aria-selected="false">
-            <span>Disetujui</span>
+            <span>{{ __('Disetujui') }}</span>
             <span class="tab-badge">{{ $jumlahDisetujui }}</span>
         </button>
     </div>
 
-    {{-- Kolom pencarian judul --}}
     <div class="filter-search-box">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7.5"></circle>
             <line x1="16.5" y1="16.5" x2="21.5" y2="21.5"></line>
         </svg>
-        <input type="text" id="searchBookTitle" class="filter-search-input" placeholder="Cari berdasarkan judul" aria-label="Cari berdasarkan judul">
+        <input type="text" id="searchBookTitle" class="filter-search-input" placeholder="{{ __('Cari berdasarkan judul') }}" aria-label="{{ __('Cari berdasarkan judul') }}">
     </div>
 </div>
 
@@ -544,8 +533,8 @@
      ============================================= --}}
 <div class="select-all-bar">
     <label class="select-all-left" for="selectAllCheckbox">
-        <input type="checkbox" id="selectAllCheckbox" class="card-checkbox" aria-label="Pilih semua">
-        <span class="select-all-text">PILIH SEMUA</span>
+        <input type="checkbox" id="selectAllCheckbox" class="card-checkbox" aria-label="{{ __('Pilih semua') }}">
+        <span class="select-all-text">{{ __('PILIH SEMUA') }}</span>
     </label>
 
     <button type="button" class="btn-bulk-hapus" id="btnBulkHapus" disabled>
@@ -555,10 +544,9 @@
             <path d="M10 11v6M14 11v6"></path>
             <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
         </svg>
-        <span id="btnBulkHapusText">Hapus Buku (0)</span>
+        <span id="btnBulkHapusText">{{ __('Hapus Buku (0)') }}</span>
     </button>
 </div>
-
 
 {{-- =============================================
      DAFTAR KARTU PENGAJUAN BUKU
@@ -581,101 +569,87 @@
                  data-sinopsis="{{ $buku['sinopsis'] ?? '' }}"
                  data-sampul="{{ !empty($buku['sampul']) ? asset($buku['sampul']) : '' }}">
 
-            {{-- Checkbox seleksi kartu di kiri atas --}}
             <div class="card-select-wrapper">
-                <input type="checkbox" class="card-checkbox item-checkbox" value="{{ $buku['id'] }}" aria-label="Pilih buku {{ $buku['judul'] }}">
+                <input type="checkbox" class="card-checkbox item-checkbox" value="{{ $buku['id'] }}" aria-label="{{ __('Pilih buku') }} {{ $buku['judul'] }}">
             </div>
 
-            {{-- Kotak sampul buku 120x165px --}}
             <div class="book-cover book-cover-{{ $buku['id'] }}">
                 @if (!empty($buku['sampul']))
-                    {{-- Gambar sampul buku asli --}}
-                    <img src="{{ asset($buku['sampul']) }}" alt="Sampul {{ $buku['judul'] }}" class="book-cover-img">
+                    <img src="{{ asset($buku['sampul']) }}" alt="{{ __('Sampul') }} {{ $buku['judul'] }}" class="book-cover-img">
                 @else
-                    {{-- Placeholder teks jika belum memiliki gambar --}}
                     <div class="cover-inner">
                         <span class="cover-mock-title">{{ $buku['judul'] }}</span>
                         <span class="cover-mock-deco"></span>
                     </div>
                 @endif
 
-                {{-- Chip format di dalam sampul pojok kiri bawah --}}
                 <span class="cover-chip">{{ $buku['format'] }}</span>
             </div>
 
-            {{-- Kolom konten kanan --}}
             <div class="book-content">
 
-                {{-- Baris atas: Kategori • Penerbit & Badge Status --}}
                 <div class="book-meta-top">
-                    <span class="book-category">{{ strtoupper($buku['kategori']) }} &bull; {{ strtoupper($buku['penerbit']) }}</span>
-                    <span class="status-pill">{{ $buku['badge'] }}</span>
+                    <span class="book-category">{{ strtoupper(__($buku['kategori'])) }} &bull; {{ strtoupper($buku['penerbit']) }}</span>
+                    <span class="status-pill">{{ __($buku['badge']) }}</span>
                 </div>
 
-                {{-- Judul buku & Penulis --}}
                 <h2 class="book-title">{{ $buku['judul'] }}</h2>
                 <p class="book-author">{{ $buku['penulis'] }}</p>
 
-                {{-- Kotak info abu muda 3 kolom --}}
                 <div class="book-info-box">
                     <div class="info-col">
                         <span class="info-label">ISBN </span>
                         <span class="info-value info-isbn">{{ $buku['isbn'] }}</span>
                     </div>
                     <div class="info-col">
-                        <span class="info-label">PENGAJU</span>
+                        <span class="info-label">{{ __('PENGAJU') }}</span>
                         <span class="info-value">{{ $buku['pengaju'] }}</span>
                     </div>
                     <div class="info-col">
-                        <span class="info-label">TANGGAL PENGAJUAN</span>
+                        <span class="info-label">{{ __('TANGGAL PENGAJUAN') }}</span>
                         <span class="info-value">{{ $buku['tanggal'] }}</span>
                     </div>
                 </div>
 
-                {{-- Baris Aksi --}}
                 <div class="book-actions">
-                    {{-- Tombol Edit & Hapus (Edit membuka pop-up "Tambah Buku Manual" dalam mode edit) --}}
                     <div class="action-manage">
-                        <button type="button" class="btn-manage btn-edit" aria-label="Edit buku {{ $buku['judul'] }}">
+                        <button type="button" class="btn-manage btn-edit" aria-label="{{ __('Edit buku') }} {{ $buku['judul'] }}">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path>
                             </svg>
-                            Edit
+                            {{ __('Edit') }}
                         </button>
-                        <button type="button" class="btn-manage btn-manage-hapus btn-hapus" aria-label="Hapus buku {{ $buku['judul'] }}">
+                        <button type="button" class="btn-manage btn-manage-hapus btn-hapus" aria-label="{{ __('Hapus buku') }} {{ $buku['judul'] }}">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                 <polyline points="3 6 5 6 21 6"></polyline>
                                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
                                 <path d="M10 11v6M14 11v6"></path>
                                 <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
                             </svg>
-                            Hapus
+                            {{ __('Hapus') }}
                         </button>
                     </div>
 
-                    {{-- Tombol aksi di kanan --}}
                     <div class="action-right">
                         @if ($buku['is_approved'])
-                            {{-- Status buku yang telah disetujui --}}
                             <span class="text-approved">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <polyline points="20 6 9 17 4 12"></polyline>
                                 </svg>
-                                Sudah ditambahkan ke katalog
+                                {{ __('Sudah ditambahkan ke katalog') }}
                             </span>
                         @elseif ($buku['status'] === 'ditolak')
-                            {{-- Status buku yang telah ditolak --}}
                             <span class="text-rejected">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                                     <circle cx="12" cy="12" r="10"></circle>
                                     <line x1="15" y1="9" x2="9" y2="15"></line>
                                     <line x1="9" y1="9" x2="15" y2="15"></line>
                                 </svg>
-                                Pengajuan ditolak
+                                {{ __('Pengajuan ditolak') }}
                             </span>
                         @else
                             <button type="button" class="btn-reject">
-                                Tolak
+                                {{ __('Tolak') }}
                             </button>
 
                             <button type="button" class="btn-approve">
@@ -685,37 +659,25 @@
                                     <line x1="14.5" y1="6.5" x2="14.5" y2="12.5"></line>
                                     <line x1="11.5" y1="9.5" x2="17.5" y2="9.5"></line>
                                 </svg>
-                                <span class="btn-approve-text">Setujui &amp; Tambah ke Katalog</span>
+                                <span class="btn-approve-text">{{ __('Setujui & Tambah ke Katalog') }}</span>
                             </button>
                         @endif
                     </div>
                 </div>
 
             </div>
-            {{-- /book-content --}}
 
         </article>
     @endforeach
 
-    {{-- Pesan saat tidak ada buku yang cocok dengan filter --}}
     <div id="emptyState" class="empty-state">
-        <p class="empty-state-title">Data buku tidak ditemukan</p>
-        <p>Belum ada data buku yang tersedia pada kategori atau pencarian ini.</p>
+        <p class="empty-state-title">{{ __('Data buku tidak ditemukan') }}</p>
+        <p>{{ __('Belum ada data buku yang tersedia pada kategori atau pencarian ini.') }}</p>
     </div>
 
 </div>
-{{-- /book-cards-list --}}
-
-
 
 @endsection
-
-{{-- =============================================
-     POP-UP & MODAL DIALOGS
-     Ditempatkan di section('modals') di luar admin-wrapper
-     agar selalu muncul 100% tepat di tengah layar penuh
-     ============================================= --}}
-
 
 @section('modals')
 
@@ -724,45 +686,40 @@
      ============================================= --}}
 <div class="book-modal-overlay" id="approveModalOverlay" role="dialog" aria-modal="true" aria-labelledby="approveModalTitle" aria-hidden="true">
     <div class="book-modal" id="approveModal" data-id="">
-        {{-- Tombol panah kembali di pojok kiri atas --}}
-        <button type="button" class="book-modal-back" id="btnApproveBack" aria-label="Tutup pop-up persetujuan">
+        <button type="button" class="book-modal-back" id="btnApproveBack" aria-label="{{ __('Tutup pop-up persetujuan') }}">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"></line>
                 <polyline points="12 19 5 12 12 5"></polyline>
             </svg>
         </button>
 
-        {{-- Judul serif di tengah atas --}}
-        <h2 class="book-modal-title" id="approveModalTitle">Tambah ke Katalog</h2>
+        <h2 class="book-modal-title" id="approveModalTitle">{{ __('Tambah ke Katalog') }}</h2>
 
-        {{-- Ringkasan buku (sampul abu kecil, judul, penulis, ISBN, pengaju) --}}
         <div class="book-summary-box">
-            <div class="book-summary-cover" id="approveSummaryCover">
-                {{-- Diisi secara dinamis oleh JS --}}
-            </div>
+            <div class="book-summary-cover" id="approveSummaryCover"></div>
             <div class="book-summary-details">
                 <h3 class="book-summary-title" id="approveSummaryTitle">-</h3>
                 <p class="book-summary-author" id="approveSummaryAuthor">-</p>
                 <div class="book-summary-meta">
                     <span>ISBN: <strong id="approveSummaryIsbn">-</strong></span>
                     <span>&bull;</span>
-                    <span>Pengaju: <strong id="approveSummaryPengaju">-</strong></span>
+                    <span>{{ __('Pengaju:') }} <strong id="approveSummaryPengaju">-</strong></span>
                 </div>
             </div>
         </div>
 
         <p class="book-modal-desc">
-            Buku akan masuk ke katalog resmi dan bisa dicari oleh semua pembaca.
+            {{ __('Buku akan masuk ke katalog resmi dan bisa dicari oleh semua pembaca.') }}
         </p>
 
         <form id="approveForm" method="POST" action="">
             @csrf
             <div class="book-modal-actions">
                 <button type="button" class="btn-modal-cancel" id="btnApproveCancel">
-                    Batal
+                    {{ __('Batal') }}
                 </button>
                 <button type="submit" class="btn-modal-confirm" id="btnApproveConfirm">
-                    Ya, Tambahkan
+                    {{ __('Ya, Tambahkan') }}
                 </button>
             </div>
         </form>
@@ -777,18 +734,18 @@
     <div class="tb-backdrop" data-tutup-bulk-hapus></div>
 
     <div class="tb-dialog tb-dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="bulkHapusTitle" aria-describedby="bulkHapusDesc">
-        <p class="tb-kicker">Hapus Beberapa Buku</p>
-        <h2 class="tb-title" id="bulkHapusTitle">Hapus <span id="bulkHapusCount">0</span> buku terpilih?</h2>
+        <p class="tb-kicker">{{ __('Hapus Beberapa Buku') }}</p>
+        <h2 class="tb-title" id="bulkHapusTitle">{{ __('Hapus') }} <span id="bulkHapusCount">0</span> {{ __('buku terpilih?') }}</h2>
         <p class="tb-confirm-text" id="bulkHapusDesc">
-            Semua buku yang Anda centang akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.
+            {{ __('Semua buku yang Anda centang akan dihapus secara permanen. Tindakan ini tidak dapat dibatalkan.') }}
         </p>
 
         <form id="formBulkHapus" action="{{ route('admin.buku.bulk-destroy') }}" method="POST">
             @csrf
             <div id="bulkHapusInputs"></div>
             <div class="tb-actions">
-                <button type="button" class="tb-btn tb-btn-batal" id="btnBulkHapusBatal" data-tutup-bulk-hapus>Batal</button>
-                <button type="submit" class="tb-btn tb-btn-hapus">Ya, Hapus Semua</button>
+                <button type="button" class="tb-btn tb-btn-batal" id="btnBulkHapusBatal" data-tutup-bulk-hapus>{{ __('Batal') }}</button>
+                <button type="submit" class="tb-btn tb-btn-hapus">{{ __('Ya, Hapus Semua') }}</button>
             </div>
         </form>
     </div>
@@ -799,52 +756,49 @@
      ============================================= --}}
 <div class="book-modal-overlay" id="rejectModalOverlay" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle" aria-hidden="true">
     <div class="book-modal" id="rejectModal" data-id="">
-        {{-- Tombol panah kembali di pojok kiri atas --}}
-        <button type="button" class="book-modal-back" id="btnRejectBack" aria-label="Tutup pop-up penolakan">
+        <button type="button" class="book-modal-back" id="btnRejectBack" aria-label="{{ __('Tutup pop-up penolakan') }}">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="19" y1="12" x2="5" y2="12"></line>
                 <polyline points="12 19 5 12 12 5"></polyline>
             </svg>
         </button>
 
-        {{-- Judul serif di tengah atas --}}
-        <h2 class="book-modal-title" id="rejectModalTitle">Tolak Pengajuan</h2>
+        <h2 class="book-modal-title" id="rejectModalTitle">{{ __('Tolak Pengajuan') }}</h2>
 
-        {{-- Ringkasan singkat buku (judul dan pengaju) --}}
         <div class="book-summary-box book-summary-box--compact">
             <div class="book-summary-details">
                 <h3 class="book-summary-title" id="rejectSummaryTitle">-</h3>
                 <p class="book-summary-meta">
-                    Pengaju: <strong id="rejectSummaryPengaju">-</strong>
+                    {{ __('Pengaju:') }} <strong id="rejectSummaryPengaju">-</strong>
                 </p>
             </div>
         </div>
 
-                <form class="book-modal-form" id="rejectForm" method="POST" action="" novalidate>
+        <form class="book-modal-form" id="rejectForm" method="POST" action="" novalidate>
             @csrf
             <div class="book-modal-field">
-                <label for="rejectReason" class="book-modal-label">Alasan Penolakan</label>
+                <label for="rejectReason" class="book-modal-label">{{ __('Alasan Penolakan') }}</label>
                 <select id="rejectReason" name="alasan" class="book-modal-select" required>
-                    <option value="" disabled selected>Pilih alasan...</option>
-                    <option value="Buku sudah ada di katalog (duplikat)">Buku sudah ada di katalog (duplikat)</option>
-                    <option value="Data buku tidak lengkap">Data buku tidak lengkap</option>
-                    <option value="ISBN tidak valid">ISBN tidak valid</option>
-                    <option value="Lainnya">Lainnya</option>
+                    <option value="" disabled selected>{{ __('Pilih alasan...') }}</option>
+                    <option value="Buku sudah ada di katalog (duplikat)">{{ __('Buku sudah ada di katalog (duplikat)') }}</option>
+                    <option value="Data buku tidak lengkap">{{ __('Data buku tidak lengkap') }}</option>
+                    <option value="ISBN tidak valid">{{ __('ISBN tidak valid') }}</option>
+                    <option value="Lainnya">{{ __('Lainnya') }}</option>
                 </select>
                 <p class="field-error" id="rejectReasonError" role="alert"></p>
             </div>
 
             <div class="book-modal-field">
-                <label for="rejectNotes" class="book-modal-label">Catatan untuk Pengaju (opsional)</label>
-                <textarea id="rejectNotes" name="catatan" class="book-modal-textarea" rows="3" placeholder="Tambahkan penjelasan singkat..."></textarea>
+                <label for="rejectNotes" class="book-modal-label">{{ __('Catatan untuk Pengaju (opsional)') }}</label>
+                <textarea id="rejectNotes" name="catatan" class="book-modal-textarea" rows="3" placeholder="{{ __('Tambahkan penjelasan singkat...') }}"></textarea>
             </div>
 
             <div class="book-modal-actions">
                 <button type="button" class="btn-modal-cancel" id="btnRejectCancel">
-                    Batal
+                    {{ __('Batal') }}
                 </button>
                 <button type="submit" class="btn-modal-danger" id="btnRejectConfirm">
-                    Tolak Pengajuan
+                    {{ __('Tolak Pengajuan') }}
                 </button>
             </div>
         </form>
@@ -863,44 +817,40 @@
 
 {{-- =============================================
      POP-UP KURASI JUDUL BARU (TAMBAH BUKU MANUAL)
-     Muncul saat tombol "Kurasi Judul Baru" ditekan
      ============================================= --}}
 <div class="tb-overlay" id="tambahBukuModal" hidden>
     <div class="tb-backdrop" data-tutup-tambah></div>
 
     <div class="tb-dialog" role="dialog" aria-modal="true" aria-labelledby="tambahBukuTitle">
 
-        {{-- Tombol tutup --}}
-        <button type="button" class="tb-close" data-tutup-tambah aria-label="Tutup pop-up tambah buku">
+        <button type="button" class="tb-close" data-tutup-tambah aria-label="{{ __('Tutup pop-up tambah buku') }}">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
             </svg>
         </button>
 
-        <p class="tb-kicker" id="tbKicker">Kurasi Judul Baru</p>
-        <h2 class="tb-title" id="tambahBukuTitle">Tambah Buku Manual</h2>
-        <p class="tb-desc" id="tbDesc">Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda <span>*</span> wajib diisi.</p>
+        <p class="tb-kicker" id="tbKicker">{{ __('Kurasi Judul Baru') }}</p>
+        <h2 class="tb-title" id="tambahBukuTitle">{{ __('Tambah Buku Manual') }}</h2>
+        <p class="tb-desc" id="tbDesc">{{ __('Buku yang ditambahkan admin langsung masuk ke katalog. Kolom bertanda') }} <span>*</span> {{ __('wajib diisi.') }}</p>
 
-        {{-- TODO: ganti action ke route backend, misalnya {{ route('admin.buku.store') }} --}}
         <form id="formTambahBuku" action="{{ route('admin.buku.store') }}" method="POST" enctype="multipart/form-data" novalidate>
             @csrf
-            {{-- Aktif hanya saat mode edit (spoofing method PUT) --}}
             <input type="hidden" name="_method" value="PUT" id="tbMethod" disabled>
 
             <div class="tb-grid">
 
                 {{-- Kolom kiri: sampul --}}
                 <div class="tb-cover-col">
-                    <span class="tb-label">Sampul Buku</span>
+                    <span class="tb-label">{{ __('Sampul Buku') }}</span>
                     <label class="tb-cover-drop" for="tbSampul" id="tbSampulPreview">
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
                         </svg>
-                        <span>Unggah sampul</span>
-                        <small>JPG / PNG / WEBP<br>maks. 2 MB</small>
+                        <span>{{ __('Unggah sampul') }}</span>
+                        <small>JPG / PNG / WEBP<br>{{ __('maks. 2 MB') }}</small>
                     </label>
                     <input type="file" id="tbSampul" name="sampul" accept="image/png,image/jpeg,image/webp" hidden>
-                    <button type="button" class="tb-cover-remove" id="tbSampulHapus" hidden>Hapus sampul</button>
+                    <button type="button" class="tb-cover-remove" id="tbSampulHapus" hidden>{{ __('Hapus sampul') }}</button>
                     <p class="tb-error" data-error="sampul"></p>
                 </div>
 
@@ -908,19 +858,19 @@
                 <div class="tb-fields">
 
                     <div class="tb-field" data-field="judul">
-                        <label for="tbJudul" class="tb-label">Judul Buku <span>*</span></label>
+                        <label for="tbJudul" class="tb-label">{{ __('Judul Buku') }} <span>*</span></label>
                         <input type="text" id="tbJudul" name="judul" class="tb-input" maxlength="200" placeholder="mis. Bumi Manusia">
                         <p class="tb-error" data-error="judul"></p>
                     </div>
 
                     <div class="tb-row">
                         <div class="tb-field" data-field="penulis">
-                            <label for="tbPenulis" class="tb-label">Penulis <span>*</span></label>
+                            <label for="tbPenulis" class="tb-label">{{ __('Penulis') }} <span>*</span></label>
                             <input type="text" id="tbPenulis" name="penulis" class="tb-input" maxlength="120" placeholder="mis. Pramoedya Ananta Toer">
                             <p class="tb-error" data-error="penulis"></p>
                         </div>
                         <div class="tb-field" data-field="penerbit">
-                            <label for="tbPenerbit" class="tb-label">Penerbit <span>*</span></label>
+                            <label for="tbPenerbit" class="tb-label">{{ __('Penerbit') }} <span>*</span></label>
                             <input type="text" id="tbPenerbit" name="penerbit" class="tb-input" maxlength="120" placeholder="mis. Lentera Dipantara">
                             <p class="tb-error" data-error="penerbit"></p>
                         </div>
@@ -932,46 +882,45 @@
                             <input type="text" id="tbIsbn" name="isbn" class="tb-input" inputmode="numeric" maxlength="17" placeholder="978-602-424-890-1">
                             <p class="tb-error" data-error="isbn"></p>
                         </div>
-<div class="tb-field" data-field="kategori">
-    <label for="tbKategori" class="tb-label">Kategori <span>*</span></label>
-    <select id="tbKategori" name="kategori" class="tb-select">
-        <option value="" selected disabled>Pilih kategori…</option>
-        
-        <optgroup label="Fiksi &amp; Sastra">
-            <option value="Sastra Klasik &amp; Kanon">Sastra Klasik &amp; Kanon</option>
-            <option value="Fiksi Sastra">Fiksi Sastra</option>
-            <option value="Fiksi Filsafat &amp; Realisme">Fiksi Filsafat &amp; Realisme</option>
-            <option value="Fiksi Sejarah">Fiksi Sejarah</option>
-            <option value="Fantasi &amp; Fiksi Ilmiah">Fantasi &amp; Fiksi Ilmiah</option>
-            <option value="Romansa">Romansa</option>
-            <option value="Misteri, Thriller &amp; Horor">Misteri, Thriller &amp; Horor</option>
-            <option value="Remaja &amp; Anak">Remaja &amp; Anak</option>
-            <option value="Antologi Puisi &amp; Sajak">Antologi Puisi &amp; Sajak</option>
-            <option value="Komik &amp; Novel Grafis">Komik &amp; Novel Grafis</option>
-        </optgroup>
+                        <div class="tb-field" data-field="kategori">
+                            <label for="tbKategori" class="tb-label">{{ __('Kategori') }} <span>*</span></label>
+                            <select id="tbKategori" name="kategori" class="tb-select">
+                                <option value="" selected disabled>{{ __('Pilih kategori…') }}</option>
+                                
+                                <optgroup label="{{ __('Fiksi & Sastra') }}">
+                                    <option value="Sastra Klasik & Kanon">{{ __('Sastra Klasik & Kanon') }}</option>
+                                    <option value="Fiksi Sastra">{{ __('Fiksi Sastra') }}</option>
+                                    <option value="Fiksi Filsafat & Realisme">{{ __('Fiksi Filsafat & Realisme') }}</option>
+                                    <option value="Fiksi Sejarah">{{ __('Fiksi Sejarah') }}</option>
+                                    <option value="Fantasi & Fiksi Ilmiah">{{ __('Fantasi & Fiksi Ilmiah') }}</option>
+                                    <option value="Romansa">{{ __('Romansa') }}</option>
+                                    <option value="Misteri, Thriller & Horor">{{ __('Misteri, Thriller & Horor') }}</option>
+                                    <option value="Remaja & Anak">{{ __('Remaja & Anak') }}</option>
+                                    <option value="Antologi Puisi & Sajak">{{ __('Antologi Puisi & Sajak') }}</option>
+                                    <option value="Komik & Novel Grafis">{{ __('Komik & Novel Grafis') }}</option>
+                                </optgroup>
 
-        <optgroup label="Nonfiksi &amp; Referensi">
-            <option value="Esai &amp; Kritik Sastra">Esai &amp; Kritik Sastra</option>
-            <option value="Humaniora &amp; Filsafat">Humaniora &amp; Filsafat</option>
-            <option value="Sejarah">Sejarah</option>
-            <option value="Biografi &amp; Memoar">Biografi &amp; Memoar</option>
-            <option value="Pengembangan Diri">Pengembangan Diri</option>
-            <option value="Bisnis &amp; Ekonomi">Bisnis &amp; Ekonomi</option>
-            <option value="Sains &amp; Teknologi">Sains &amp; Teknologi</option>
-            <option value="Sosial, Politik &amp; Hukum">Sosial, Politik &amp; Hukum</option>
-            <option value="Agama &amp; Spiritualitas">Agama &amp; Spiritualitas</option>
-            <option value="Seni, Desain &amp; Gaya Hidup">Seni, Desain &amp; Gaya Hidup</option>
-            <option value="Pendidikan &amp; Referensi">Pendidikan &amp; Referensi</option>
-        </optgroup>
-    </select>
-    <p class="tb-error" data-error="kategori"></p>
-</div>
-
+                                <optgroup label="{{ __('Nonfiksi & Referensi') }}">
+                                    <option value="Esai & Kritik Sastra">{{ __('Esai & Kritik Sastra') }}</option>
+                                    <option value="Humaniora & Filsafat">{{ __('Humaniora & Filsafat') }}</option>
+                                    <option value="Sejarah">{{ __('Sejarah') }}</option>
+                                    <option value="Biografi & Memoar">{{ __('Biografi & Memoar') }}</option>
+                                    <option value="Pengembangan Diri">{{ __('Pengembangan Diri') }}</option>
+                                    <option value="Bisnis & Ekonomi">{{ __('Bisnis & Ekonomi') }}</option>
+                                    <option value="Sains & Teknologi">{{ __('Sains & Teknologi') }}</option>
+                                    <option value="Sosial, Politik & Hukum">{{ __('Sosial, Politik & Hukum') }}</option>
+                                    <option value="Agama & Spiritualitas">{{ __('Agama & Spiritualitas') }}</option>
+                                    <option value="Seni, Desain & Gaya Hidup">{{ __('Seni, Desain & Gaya Hidup') }}</option>
+                                    <option value="Pendidikan & Referensi">{{ __('Pendidikan & Referensi') }}</option>
+                                </optgroup>
+                            </select>
+                            <p class="tb-error" data-error="kategori"></p>
+                        </div>
                     </div>
 
                     <div class="tb-row tb-row-2">
                         <div class="tb-field" data-field="format">
-                            <label for="tbFormat" class="tb-label">Format <span>*</span></label>
+                            <label for="tbFormat" class="tb-label">{{ __('Format') }} <span>*</span></label>
                             <select id="tbFormat" name="format" class="tb-select">
                                 <option value="Paperback" selected>Paperback</option>
                                 <option value="Hardcover">Hardcover</option>
@@ -980,7 +929,7 @@
                             <p class="tb-error" data-error="format"></p>
                         </div>
                         <div class="tb-field" data-field="country">
-                            <label for="tbCountry" class="tb-label">Negara</label>
+                            <label for="tbCountry" class="tb-label">{{ __('Negara') }}</label>
                             <input type="text" id="tbCountry" name="country" class="tb-input" placeholder="mis. Indonesia">
                             <p class="tb-error" data-error="country"></p>
                         </div>
@@ -988,30 +937,29 @@
 
                     <div class="tb-row tb-row-2">
                         <div class="tb-field" data-field="halaman">
-                            <label for="tbHalaman" class="tb-label">Jumlah Halaman</label>
+                            <label for="tbHalaman" class="tb-label">{{ __('Jumlah Halaman') }}</label>
                             <input type="number" id="tbHalaman" name="halaman" class="tb-input" min="1" max="10000" placeholder="mis. 340">
                             <p class="tb-error" data-error="halaman"></p>
                         </div>
                         <div class="tb-field" data-field="tahun">
-                            <label for="tbTahun" class="tb-label">Tahun Terbit</label>
+                            <label for="tbTahun" class="tb-label">{{ __('Tahun Terbit') }}</label>
                             <input type="number" id="tbTahun" name="tahun_terbit" class="tb-input" min="1000" placeholder="mis. 1980">
                             <p class="tb-error" data-error="tahun"></p>
                         </div>
                     </div>
 
-
                     <div class="tb-field" data-field="sinopsis">
-                        <label for="tbSinopsis" class="tb-label">Sinopsis</label>
-                        <textarea id="tbSinopsis" name="sinopsis" class="tb-textarea" rows="3" maxlength="1000" placeholder="Ringkasan singkat isi buku (opsional)"></textarea>
-                        <p class="tb-hint"><span id="tbSinopsisHitung">0</span>/1000 karakter</p>
+                        <label for="tbSinopsis" class="tb-label">{{ __('Sinopsis') }}</label>
+                        <textarea id="tbSinopsis" name="sinopsis" class="tb-textarea" rows="3" maxlength="1000" placeholder="{{ __('Ringkasan singkat isi buku (opsional)') }}"></textarea>
+                        <p class="tb-hint"><span id="tbSinopsisHitung">0</span>/1000 {{ __('karakter') }}</p>
                     </div>
 
                 </div>
             </div>
 
             <div class="tb-actions">
-                <button type="button" class="tb-btn tb-btn-batal" data-tutup-tambah>Batal</button>
-                <button type="submit" class="tb-btn tb-btn-simpan" id="tbSimpan">Simpan ke Katalog</button>
+                <button type="button" class="tb-btn tb-btn-batal" data-tutup-tambah>{{ __('Batal') }}</button>
+                <button type="submit" class="tb-btn tb-btn-simpan" id="tbSimpan">{{ __('Simpan ke Katalog') }}</button>
             </div>
         </form>
     </div>
@@ -1024,17 +972,17 @@
     <div class="tb-backdrop" data-tutup-hapus></div>
 
     <div class="tb-dialog tb-dialog-sm" role="alertdialog" aria-modal="true" aria-labelledby="hapusBukuTitle" aria-describedby="hapusBukuDesc">
-        <p class="tb-kicker">Hapus Buku</p>
-        <h2 class="tb-title" id="hapusBukuTitle">Hapus buku ini?</h2>
+        <p class="tb-kicker">{{ __('Hapus Buku') }}</p>
+        <h2 class="tb-title" id="hapusBukuTitle">{{ __('Hapus buku ini?') }}</h2>
         <p class="tb-confirm-text" id="hapusBukuDesc">
-            Buku <strong id="hapusJudul">-</strong> akan dihapus. Tindakan ini tidak dapat dibatalkan.
+            {{ __('Buku') }} <strong id="hapusJudul">-</strong> {{ __('akan dihapus. Tindakan ini tidak dapat dibatalkan.') }}
         </p>
 
         <form id="formHapusBuku" action="" method="POST">
             @csrf
             <div class="tb-actions">
-                <button type="button" class="tb-btn tb-btn-batal" id="btnHapusBatal" data-tutup-hapus>Batal</button>
-                <button type="submit" class="tb-btn tb-btn-hapus">Ya, Hapus</button>
+                <button type="button" class="tb-btn tb-btn-batal" id="btnHapusBatal" data-tutup-hapus>{{ __('Batal') }}</button>
+                <button type="submit" class="tb-btn tb-btn-hapus">{{ __('Ya, Hapus') }}</button>
             </div>
         </form>
     </div>
@@ -1045,14 +993,50 @@
 
 @endsection
 
-
 {{-- Script JS khusus validasi buku --}}
 @section('scripts')
+    <script>
+        window.BUKU_LANG = {
+            hapus_buku: @json(__('Hapus Buku')),
+            alasan_wajib: @json(__('Pilih alasan penolakan terlebih dahulu.')),
+            sudah_katalog: @json(__('Sudah ditambahkan ke katalog')),
+            pengajuan_ditolak: @json(__('Pengajuan ditolak')),
+            disetujui: @json(__('DISETUJUI')),
+            ditolak: @json(__('DITOLAK'))
+        };
+    </script>
     <script src="{{ asset('js/admin-validasi-buku.js') }}?v={{ file_exists(public_path('js/admin-validasi-buku.js')) ? filemtime(public_path('js/admin-validasi-buku.js')) : time() }}"></script>
+
+    @php
+        $langBuku = [
+            'kicker_edit'      => __('Edit Buku'),
+            'kicker_tambah'    => __('Kurasi Judul Baru'),
+            'title_edit'       => __('Edit Data Buku'),
+            'title_tambah'     => __('Tambah Buku Manual'),
+            'desc_edit_prefix' => __('Ubah data buku lalu simpan. Sampul lama tetap dipakai jika tidak diganti. Kolom bertanda'),
+            'wajib_diisi'      => __('wajib diisi.'),
+            'btn_simpan_edit'  => __('Simpan Perubahan'),
+            'btn_simpan_add'   => __('Simpan ke Katalog'),
+            'hapus_sampul_new' => __('Batalkan sampul baru'),
+            'hapus_sampul_old' => __('Hapus sampul'),
+            'err_format'       => __('Format harus JPG, PNG, atau WEBP.'),
+            'err_ukuran'       => __('Ukuran sampul maksimal 2 MB.'),
+            'err_judul'        => __('Judul buku wajib diisi.'),
+            'err_penulis'      => __('Nama penulis wajib diisi.'),
+            'err_penerbit'     => __('Penerbit wajib diisi.'),
+            'err_kategori'     => __('Pilih kategori buku.'),
+            'err_isbn_wajib'   => __('ISBN wajib diisi.'),
+            'err_isbn_13'      => __('ISBN-13 harus terdiri dari 13 angka.'),
+            'err_isbn_ada'     => __('ISBN ini sudah ada di daftar.'),
+            'err_halaman'      => __('Jumlah halaman tidak valid.'),
+            'err_tahun'        => __('Tahun terbit tidak valid.'),
+        ];
+    @endphp
 
     {{-- Script pop-up Kurasi Judul Baru (Tambah Buku Manual) --}}
     <script>
     document.addEventListener('DOMContentLoaded', function () {
+        const LB      = @json($langBuku);
         const modal   = document.getElementById('tambahBukuModal');
         const form    = document.getElementById('formTambahBuku');
         const tombol  = document.getElementById('btnKurasiBaru');
@@ -1063,8 +1047,8 @@
         const sampulHapus   = document.getElementById('tbSampulHapus');
         const isiPreviewAwal = sampulPreview.innerHTML;
         let sampulUrl = null;
-        let previewDasar = isiPreviewAwal;   // tampilan sampul awal (placeholder atau sampul lama saat edit)
-        let editId = null;                   // null = mode tambah, selain itu = id buku yang diedit
+        let previewDasar = isiPreviewAwal;
+        let editId = null;
 
         const kickerModal  = document.getElementById('tbKicker');
         const judulModal   = document.getElementById('tambahBukuTitle');
@@ -1076,16 +1060,12 @@
 
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-        /* ---------- Buka & tutup ---------- */
-        // Isi dropdown; tambahkan opsi baru jika nilainya belum ada di daftar
         function isiSelect(sel, nilai) {
             if (!nilai) return;
             if (![...sel.options].some(o => o.value === nilai)) sel.add(new Option(nilai, nilai));
             sel.value = nilai;
         }
 
-        // buka()      -> mode TAMBAH (form kosong)
-        // buka(kartu) -> mode EDIT (form diisi data dari kartu buku)
         function buka(card) {
             const edit = !!card;
             form.reset();
@@ -1106,19 +1086,18 @@
                 document.getElementById('tbSinopsis').value = d.sinopsis || '';
                 isiSelect(document.getElementById('tbKategori'), d.kategori);
                 isiSelect(document.getElementById('tbFormat'), d.format);
-                if (d.sampul) previewDasar = '<img src="' + esc(d.sampul) + '" alt="Sampul saat ini">';
+                if (d.sampul) previewDasar = '<img src="' + esc(d.sampul) + '" alt="Current cover">';
             }
             document.getElementById('tbSinopsisHitung').textContent = document.getElementById('tbSinopsis').value.length;
             resetSampul();
 
-            // Teks & tujuan form menyesuaikan mode
-            kickerModal.textContent  = edit ? 'Edit Buku' : 'Kurasi Judul Baru';
-            judulModal.textContent   = edit ? 'Edit Data Buku' : 'Tambah Buku Manual';
+            kickerModal.textContent  = edit ? LB.kicker_edit : LB.kicker_tambah;
+            judulModal.textContent   = edit ? LB.title_edit : LB.title_tambah;
             descModal.innerHTML      = edit
-                ? 'Ubah data buku lalu simpan. Sampul lama tetap dipakai jika tidak diganti. Kolom bertanda <span>*</span> wajib diisi.'
+                ? esc(LB.desc_edit_prefix) + ' <span>*</span> ' + esc(LB.wajib_diisi)
                 : descTambah;
-            tombolSimpan.textContent = edit ? 'Simpan Perubahan' : 'Simpan ke Katalog';
-            sampulHapus.textContent  = edit ? 'Batalkan sampul baru' : 'Hapus sampul';
+            tombolSimpan.textContent = edit ? LB.btn_simpan_edit : LB.btn_simpan_add;
+            sampulHapus.textContent  = edit ? LB.hapus_sampul_new : LB.hapus_sampul_old;
             inputMethod.disabled     = true;
             form.action              = edit
                 ? '/admin/validasi-buku/' + encodeURIComponent(editId) + '/update'
@@ -1142,7 +1121,6 @@
             if (!hapusModal.hidden) tutupHapus();
         });
 
-
         /* ---------- Sampul ---------- */
         function resetSampul() {
             if (sampulUrl) URL.revokeObjectURL(sampulUrl);
@@ -1157,15 +1135,15 @@
             if (!file) return;
             if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
                 resetSampul();
-                return setError('sampul', 'Format harus JPG, PNG, atau WEBP.');
+                return setError('sampul', LB.err_format);
             }
             if (file.size > 2 * 1024 * 1024) {
                 resetSampul();
-                return setError('sampul', 'Ukuran sampul maksimal 2 MB.');
+                return setError('sampul', LB.err_ukuran);
             }
             if (sampulUrl) URL.revokeObjectURL(sampulUrl);
             sampulUrl = URL.createObjectURL(file);
-            sampulPreview.innerHTML = '<img src="' + sampulUrl + '" alt="Pratinjau sampul">';
+            sampulPreview.innerHTML = '<img src="' + sampulUrl + '" alt="Cover preview">';
             sampulHapus.hidden = false;
         });
         sampulHapus.addEventListener('click', resetSampul);
@@ -1184,13 +1162,11 @@
             if (f) f.classList.toggle('tb-invalid', !!pesan);
         }
 
-        // Hapus pesan error saat kolom diperbaiki
         form.querySelectorAll('.tb-field[data-field]').forEach(f => {
             f.addEventListener('input', () => setError(f.dataset.field, ''));
             f.addEventListener('change', () => setError(f.dataset.field, ''));
         });
 
-        // ISBN: hanya angka & tanda hubung
         const isbnInput = document.getElementById('tbIsbn');
         isbnInput.addEventListener('input', () => {
             isbnInput.value = isbnInput.value.replace(/[^0-9-]/g, '');
@@ -1205,32 +1181,31 @@
                 if (pesan && !pertamaSalah) pertamaSalah = document.getElementById(id);
             };
 
-            cek('judul', 'tbJudul', v('tbJudul') ? '' : 'Judul buku wajib diisi.');
-            cek('penulis', 'tbPenulis', v('tbPenulis') ? '' : 'Nama penulis wajib diisi.');
-            cek('penerbit', 'tbPenerbit', v('tbPenerbit') ? '' : 'Penerbit wajib diisi.');
-            cek('kategori', 'tbKategori', v('tbKategori') ? '' : 'Pilih kategori buku.');
+            cek('judul', 'tbJudul', v('tbJudul') ? '' : LB.err_judul);
+            cek('penulis', 'tbPenulis', v('tbPenulis') ? '' : LB.err_penulis);
+            cek('penerbit', 'tbPenerbit', v('tbPenerbit') ? '' : LB.err_penerbit);
+            cek('kategori', 'tbKategori', v('tbKategori') ? '' : LB.err_kategori);
 
             const angkaIsbn = v('tbIsbn').replace(/-/g, '');
             const isbnSudahAda = [...document.querySelectorAll('.book-card[data-isbn]')]
                 .some(k => k.dataset.id !== editId && k.dataset.isbn.replace(/-/g, '') === angkaIsbn);
             cek('isbn', 'tbIsbn',
-                !angkaIsbn ? 'ISBN wajib diisi.'
-                : !/^\d{13}$/.test(angkaIsbn) ? 'ISBN-13 harus terdiri dari 13 angka.'
-                : isbnSudahAda ? 'ISBN ini sudah ada di daftar.'
+                !angkaIsbn ? LB.err_isbn_wajib
+                : !/^\d{13}$/.test(angkaIsbn) ? LB.err_isbn_13
+                : isbnSudahAda ? LB.err_isbn_ada
                 : '');
 
             const hal = v('tbHalaman');
-            cek('halaman', 'tbHalaman', hal && (!/^\d+$/.test(hal) || +hal < 1) ? 'Jumlah halaman tidak valid.' : '');
+            cek('halaman', 'tbHalaman', hal && (!/^\d+$/.test(hal) || +hal < 1) ? LB.err_halaman : '');
 
             const thn = v('tbTahun');
-            cek('tahun', 'tbTahun', thn && (!/^\d{4}$/.test(thn) || +thn > tahunIni + 1) ? 'Tahun terbit tidak valid.' : '');
+            cek('tahun', 'tbTahun', thn && (!/^\d{4}$/.test(thn) || +thn > tahunIni + 1) ? LB.err_tahun : '');
 
             if (pertamaSalah) pertamaSalah.focus();
             return !pertamaSalah;
         }
 
-
-         /* ---------- Simpan ---------- */
+        /* ---------- Simpan ---------- */
         form.addEventListener('submit', (e) => {
             if (!validasi()) {
                 e.preventDefault();
@@ -1249,34 +1224,14 @@
 
         @if ($errors->any())
             buka();
-            tampilkanToast(@json($errors->first()));
+            tampilkanToast(@json(__($errors->first())));
         @endif
 
         @if (session('success'))
-            tampilkanToast(@json(session('success')));
+            tampilkanToast(@json(__(session('success'))));
         @endif
 
-        document.querySelectorAll('.book-card').forEach((card) => {
-    const id = card.dataset.id;
-    const btnApprove = card.querySelector('.btn-approve');
-    const btnReject  = card.querySelector('.btn-reject');
-
-    if (btnApprove) {
-        btnApprove.addEventListener('click', () => {
-            const f = document.getElementById('approveForm');
-            if (f && id) f.action = `/admin/validasi-buku/${id}/approve`;
-        });
-    }
-
-    if (btnReject) {
-        btnReject.addEventListener('click', () => {
-            const f = document.getElementById('rejectForm');
-            if (f && id) f.action = `/admin/validasi-buku/${id}/reject`;
-        });
-    }
-});
-
-               /* ---------- Hapus buku (pop-up konfirmasi) ---------- */
+        /* ---------- Hapus buku (pop-up konfirmasi) ---------- */
         const hapusModal = document.getElementById('hapusBukuModal');
         const hapusForm  = document.getElementById('formHapusBuku');
 
@@ -1328,7 +1283,6 @@
             const kartuEdit = document.querySelector(`.book-card[data-id="${CSS.escape(editParam)}"]`);
             if (kartuEdit) buka(kartuEdit);
         }
-
     });
     </script>
 @endsection

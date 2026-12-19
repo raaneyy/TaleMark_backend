@@ -3,7 +3,7 @@
 --}}
 @extends('layouts.admin')
 
-@section('title', 'Kelola Notifikasi')
+@section('title', __('Kelola Notifikasi'))
 
 {{-- CSS khusus halaman siaran notifikasi --}}
 @section('styles')
@@ -109,8 +109,8 @@
      HEADER HALAMAN
      ============================================= --}}
 <div class="notification-header">
-    <h1 class="notification-title">Kelola Notifikasi</h1>
-    <p class="notification-subtitle">Kirim pengumuman langsung ke pembaca TaleMark.</p>
+    <h1 class="notification-title">{{ __('Kelola Notifikasi') }}</h1>
+    <p class="notification-subtitle">{{ __('Kirim pengumuman langsung ke pembaca TaleMark.') }}</p>
 </div>
 
 {{-- =============================================
@@ -128,7 +128,7 @@
             <div class="notif-card-icon" aria-hidden="true">
                 <svg viewBox="0 0 27 24" fill="currentColor"><rect x="0" y="0" width="17" height="3" rx="0.5"/><rect x="0" y="6" width="17" height="3" rx="0.5"/><rect x="0" y="12" width="11" height="3" rx="0.5"/><path d="M13.5 24V20.75L23.15 11.1Q23.75 10.5 24.35 11.1L26.4 13.15Q27 13.75 26.4 14.35L16.75 24Z"/><path d="M16.4 21.2L20.4 17.2" stroke="#fff" stroke-width="1.9" stroke-linecap="round" fill="none"/></svg>
             </div>
-            <h2 class="notif-card-title" id="formCardTitle">Form Pembuatan Notifikasi</h2>
+            <h2 class="notif-card-title" id="formCardTitle">{{ __('Form Pembuatan Notifikasi') }}</h2>
         </div>
 
         {{-- Form input notifikasi --}}
@@ -138,8 +138,8 @@
             {{-- Field 1: Judul Notifikasi --}}
             <div class="form-field">
                 <div class="field-label-row">
-                    <label for="judul" class="field-label">Judul Notifikasi</label>
-                    <span id="counterJudul" class="field-hint">Maks. 60 Karakter</span>
+                    <label for="judul" class="field-label">{{ __('Judul Notifikasi') }}</label>
+                    <span id="counterJudul" class="field-hint">{{ __('Maks. 60 Karakter') }}</span>
                 </div>
                 <input
                     type="text"
@@ -147,7 +147,7 @@
                     name="judul"
                     class="form-input"
                     value="{{ old('judul') }}"
-                    placeholder="Hari Buku Nasional: Buka Lembaran Baru Hari Ini"
+                    placeholder="{{ __('Hari Buku Nasional: Buka Lembaran Baru Hari Ini') }}"
                     maxlength="60"
                     autocomplete="off"
                 >
@@ -157,15 +157,15 @@
             {{-- Field 2: Isi Pesan Editorial --}}
             <div class="form-field">
                 <div class="field-label-row">
-                    <label for="isi_pesan" class="field-label">Isi Pesan Editorial</label>
-                    <span class="field-hint">Format Kutipan Tersedia</span>
+                    <label for="isi_pesan" class="field-label">{{ __('Isi Pesan Editorial') }}</label>
+                    <span class="field-hint">{{ __('Format Kutipan Tersedia') }}</span>
                 </div>
                 <textarea
                     id="isi_pesan"
                     name="isi_pesan"
                     class="form-textarea"
                     rows="6"
-                    placeholder="Hari ini adalah Hari Membaca Nasional! Luangkan 25 menit sesi hening di pojok favoritmu dan catat progres buku terbaru."
+                    placeholder="{{ __('Hari ini adalah Hari Membaca Nasional! Luangkan 25 menit sesi hening di pojok favoritmu dan catat progres buku terbaru.') }}"
                 >{{ old('isi_pesan') }}</textarea>
                 <span class="field-error" id="errorIsiPesan" aria-live="polite"></span>
             </div>
@@ -173,12 +173,12 @@
             {{-- Field 3: Jadwal Pengiriman --}}
             <div class="form-field">
                 <div class="field-label-row">
-                    <label for="jadwal" class="field-label">Jadwal Pengiriman</label>
+                    <label for="jadwal" class="field-label">{{ __('Jadwal Pengiriman') }}</label>
                 </div>
                 <div class="select-wrapper">
                     <select id="jadwal" name="jadwal" class="form-select">
-                        <option value="sekarang" {{ old('jadwal', 'sekarang') === 'sekarang' ? 'selected' : '' }}>Kirim Sekarang (Segera)</option>
-                        <option value="jadwalkan" {{ old('jadwal') === 'jadwalkan' ? 'selected' : '' }}>Jadwalkan Pengiriman</option>
+                        <option value="sekarang" {{ old('jadwal', 'sekarang') === 'sekarang' ? 'selected' : '' }}>{{ __('Kirim Sekarang (Segera)') }}</option>
+                        <option value="jadwalkan" {{ old('jadwal') === 'jadwalkan' ? 'selected' : '' }}>{{ __('Jadwalkan Pengiriman') }}</option>
                     </select>
                     {{-- Ikon jam --}}
                     <span class="select-icon" aria-hidden="true">
@@ -195,12 +195,12 @@
             <div id="scheduleFields" class="schedule-fields" style="{{ old('jadwal') === 'jadwalkan' ? 'display: block;' : 'display: none;' }}">
                 <div class="schedule-grid">
                     <div class="form-field">
-                        <label for="tanggal" class="field-label">Tanggal Pengiriman</label>
+                        <label for="tanggal" class="field-label">{{ __('Tanggal Pengiriman') }}</label>
                         <input type="date" id="tanggal" name="tanggal" value="{{ old('tanggal') }}" class="form-input">
                         <span class="field-error" id="errorTanggal" aria-live="polite"></span>
                     </div>
                     <div class="form-field">
-                        <label for="jam" class="field-label">Waktu Pengiriman</label>
+                        <label for="jam" class="field-label">{{ __('Waktu Pengiriman') }}</label>
                         <input type="time" id="jam" name="jam" value="{{ old('jam') }}" class="form-input">
                         <span class="field-error" id="errorJam" aria-live="polite"></span>
                     </div>
@@ -210,10 +210,10 @@
 
             {{-- Tombol Aksi di Kanan Bawah --}}
             <div class="form-actions">
-                <button type="button" id="btnCancelEdit" class="btn-cancel-edit" style="display: none;">Batal Edit</button>
+                <button type="button" id="btnCancelEdit" class="btn-cancel-edit" style="display: none;">{{ __('Batal Edit') }}</button>
                 <button type="submit" id="btnSubmit" class="btn-send">
                     <svg viewBox="0 0 24 20.3" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0L24 10L0 20.3ZM2.8 4L17.5 10L2.8 16ZM2.8 8.3L10.5 10L2.8 12Z"/></svg>
-                    <span id="btnSubmitText">Kirim Notifikasi Sekarang</span>
+                    <span id="btnSubmitText">{{ __('Kirim Notifikasi Sekarang') }}</span>
                 </button>
             </div>
 
@@ -224,19 +224,19 @@
     {{-- =============================================
          KOLOM KANAN: PANEL RIWAYAT SIARAN
          ============================================= --}}
-    <aside class="broadcast-history-panel" aria-label="Riwayat Siaran">
+    <aside class="broadcast-history-panel" aria-label="{{ __('Riwayat Siaran') }}">
 
         {{-- Header Panel --}}
         <div class="broadcast-history-header">
-            <p class="history-panel-label">ARSIP Notifikasi</p>
-            <h2 class="history-panel-title">Riwayat Notifikasi</h2>
+            <p class="history-panel-label">{{ __('ARSIP Notifikasi') }}</p>
+            <h2 class="history-panel-title">{{ __('Riwayat Notifikasi') }}</h2>
         </div>
 
         {{-- Tab Filter Pill --}}
-        <div class="history-tab-group" role="tablist" aria-label="Filter riwayat siaran">
-            <button type="button" class="history-tab-btn active" data-filter="semua">Semua</button>
-            <button type="button" class="history-tab-btn" data-filter="terkirim">Terkirim</button>
-            <button type="button" class="history-tab-btn" data-filter="terjadwal">Terjadwal</button>
+        <div class="history-tab-group" role="tablist" aria-label="{{ __('Filter riwayat siaran') }}">
+            <button type="button" class="history-tab-btn active" data-filter="semua">{{ __('Semua') }}</button>
+            <button type="button" class="history-tab-btn" data-filter="terkirim">{{ __('Terkirim') }}</button>
+            <button type="button" class="history-tab-btn" data-filter="terjadwal">{{ __('Terjadwal') }}</button>
         </div>
 
         {{-- Daftar Item Riwayat (Scroll di dalam panel) --}}
@@ -249,7 +249,7 @@
                      data-jam="{{ $item['jam_raw'] ?? '' }}">
                     <div class="history-item-top">
                         <span class="history-status-pill pill-{{ $item['status'] }}">
-                            {{ $item['label_status'] }}
+                            {{ __($item['label_status']) }}
                         </span>
                         <span class="history-item-time">{{ $item['waktu'] }}</span>
                     </div>
@@ -261,11 +261,11 @@
                         <div class="history-item-stats">
                             <div class="history-stat">
                                 <strong>{{ $item['terjangkau'] }}</strong>
-                                <span>pembaca terjangkau</span>
+                                <span>{{ __('pembaca terjangkau') }}</span>
                             </div>
                             <div class="history-stat">
                                 <strong>{{ $item['dibaca'] }}</strong>
-                                <span>dibaca</span>
+                                <span>{{ __('dibaca') }}</span>
                             </div>
                         </div>
                     @else
@@ -276,24 +276,24 @@
 
                     <div class="history-item-actions">
                         <button type="button" class="btn-history-action btn-reuse" data-id="{{ $item['id'] }}">
-                            Edit
+                            {{ __('Edit') }}
                         </button>
                         @if ($item['status'] === 'terjadwal')
                             <button type="button" class="btn-history-action btn-cancel-broadcast" data-id="{{ $item['id'] }}">
-                                Batalkan
+                                {{ __('Batalkan') }}
                             </button>
                         @endif
                     </div>
                 </div>
             @empty
                 <div class="history-empty-state" style="display: block;">
-                    Belum ada riwayat notifikasi di database.
+                    {{ __('Belum ada riwayat notifikasi di database.') }}
                 </div>
             @endforelse
 
             {{-- Pesan kosong jika tidak ada item pada kategori yang dipilih --}}
             <div class="history-empty-state" id="historyEmptyState" style="display: none;">
-                Belum ada siaran pada kategori ini.
+                {{ __('Belum ada siaran pada kategori ini.') }}
             </div>
         </div>
 
@@ -308,19 +308,42 @@
 
 {{-- Script JS khusus halaman siaran notifikasi --}}
 @section('scripts')
+    @php
+        $notifLang = [
+            'judul_wajib'      => __('Judul wajib diisi'),
+            'isi_wajib'        => __('Isi pesan wajib diisi'),
+            'tanggal_wajib'    => __('Tanggal wajib diisi'),
+            'jam_wajib'        => __('Jam wajib diisi'),
+            'waktu_setelah'    => __('Waktu pengiriman harus setelah waktu sekarang'),
+            'toast_periksa'    => __('Periksa kembali kolom formulir yang masih kosong atau tidak valid.'),
+            'berhasil'         => __('Berhasil'),
+            'gagal'            => __('Gagal'),
+            'tutup_notif'      => __('Tutup notifikasi'),
+            'form_buat'        => __('Form Pembuatan Notifikasi'),
+            'form_edit'        => __('Edit Notifikasi'),
+            'btn_kirim'        => __('Kirim Notifikasi Sekarang'),
+            'btn_jadwalkan'    => __('Jadwalkan Notifikasi'),
+            'btn_simpan'       => __('Simpan Perubahan Notifikasi'),
+            'maks_karakter'    => __('Maks. 60 Karakter'),
+            'karakter'         => __('Karakter'),
+        ];
+    @endphp
+    <script>
+        window.NOTIF_LANG = @json($notifLang);
+    </script>
     <script src="{{ asset('js/admin-siaran-notifikasi.js') }}?v={{ file_exists(public_path('js/admin-siaran-notifikasi.js')) ? filemtime(public_path('js/admin-siaran-notifikasi.js')) : time() }}"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             @if ($errors->any())
-                window.showImkNotifToast(@json($errors->first()), 'gagal');
+                window.showImkNotifToast(@json(__($errors->first())), 'gagal');
             @endif
 
             @if (session('error'))
-                window.showImkNotifToast(@json(session('error')), 'gagal');
+                window.showImkNotifToast(@json(__(session('error'))), 'gagal');
             @endif
 
             @if (session('success'))
-                window.showImkNotifToast(@json(session('success')), 'sukses');
+                window.showImkNotifToast(@json(__(session('success'))), 'sukses');
             @endif
         });
     </script>

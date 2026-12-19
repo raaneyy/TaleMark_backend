@@ -4,6 +4,8 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    const L = window.NOTIF_LANG || {};
+
     const form = document.getElementById('formSiaranNotifikasi');
     const formCardTitle = document.getElementById('formCardTitle');
     const inputJudul = document.getElementById('judul');
@@ -49,15 +51,18 @@ document.addEventListener('DOMContentLoaded', () => {
             ? '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
             : '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
 
-        const judulStatus = isGagal ? 'Gagal' : 'Berhasil';
+        const judulStatus = isGagal
+            ? (L.gagal || 'Gagal')
+            : (L.berhasil || 'Berhasil');
+        const labelTutup = esc(L.tutup_notif || 'Tutup notifikasi');
 
         t.innerHTML = `
             <span class="imk-toast-icon" aria-hidden="true">${ikonSvg}</span>
             <div class="imk-toast-body">
-                <strong class="imk-toast-title">${judulStatus}</strong>
+                <strong class="imk-toast-title">${esc(judulStatus)}</strong>
                 <span class="imk-toast-msg">${esc(pesan)}</span>
             </div>
-            <button type="button" class="imk-toast-close" aria-label="Tutup notifikasi">&times;</button>
+            <button type="button" class="imk-toast-close" aria-label="${labelTutup}">&times;</button>
         `;
 
         const closeBtn = t.querySelector('.imk-toast-close');
@@ -98,11 +103,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!btnSubmitText) return;
         const isScheduled = selectJadwal && selectJadwal.value === 'jadwalkan';
         if (editingId) {
-            btnSubmitText.textContent = 'Simpan Perubahan Notifikasi';
+            btnSubmitText.textContent = L.btn_simpan || 'Simpan Perubahan Notifikasi';
         } else {
             btnSubmitText.textContent = isScheduled
-                ? 'Jadwalkan Notifikasi'
-                : 'Kirim Notifikasi Sekarang';
+                ? (L.btn_jadwalkan || 'Jadwalkan Notifikasi')
+                : (L.btn_kirim || 'Kirim Notifikasi Sekarang');
         }
     }
 
@@ -112,7 +117,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (inputJudul) {
         const syncCounter = () => {
             const len = inputJudul.value.length;
-            counterJudul.textContent = len === 0 ? 'Maks. 60 Karakter' : `${len}/60 Karakter`;
+            counterJudul.textContent = len === 0
+                ? (L.maks_karakter || 'Maks. 60 Karakter')
+                : `${len}/60 ${L.karakter || 'Karakter'}`;
         };
         syncCounter();
         inputJudul.addEventListener('input', () => {
@@ -193,9 +200,9 @@ document.addEventListener('DOMContentLoaded', () => {
             form.reset();
             form.action = storeActionUrl;
         }
-        if (formCardTitle) formCardTitle.textContent = 'Form Pembuatan Notifikasi';
+        if (formCardTitle) formCardTitle.textContent = L.form_buat || 'Form Pembuatan Notifikasi';
         if (btnCancelEdit) btnCancelEdit.style.display = 'none';
-        if (counterJudul) counterJudul.textContent = 'Maks. 60 Karakter';
+        if (counterJudul) counterJudul.textContent = L.maks_karakter || 'Maks. 60 Karakter';
         handleJadwalChange();
     }
 
@@ -220,7 +227,7 @@ document.addEventListener('DOMContentLoaded', () => {
             : '';
 
         if (counterJudul) {
-            counterJudul.textContent = `${inputJudul.value.length}/60 Karakter`;
+            counterJudul.textContent = `${inputJudul.value.length}/60 ${L.karakter || 'Karakter'}`;
         }
 
         if (status === 'terjadwal' && selectJadwal) {
@@ -234,7 +241,7 @@ document.addEventListener('DOMContentLoaded', () => {
         handleJadwalChange();
 
         form.action = `/admin/siaran-notifikasi/${encodeURIComponent(editingId)}/update`;
-        if (formCardTitle) formCardTitle.textContent = 'Edit Notifikasi';
+        if (formCardTitle) formCardTitle.textContent = L.form_edit || 'Edit Notifikasi';
         if (btnCancelEdit) btnCancelEdit.style.display = 'inline-block';
         updateSubmitButtonLabel();
 
@@ -291,12 +298,12 @@ document.addEventListener('DOMContentLoaded', () => {
             let isValid = true;
 
             if (!inputJudul.value.trim()) {
-                showError(inputJudul, errorJudul, 'Judul wajib diisi');
+                showError(inputJudul, errorJudul, L.judul_wajib || 'Judul wajib diisi');
                 isValid = false;
             }
 
             if (!inputIsiPesan.value.trim()) {
-                showError(inputIsiPesan, errorIsiPesan, 'Isi pesan wajib diisi');
+                showError(inputIsiPesan, errorIsiPesan, L.isi_wajib || 'Isi pesan wajib diisi');
                 isValid = false;
             }
 
@@ -304,12 +311,12 @@ document.addEventListener('DOMContentLoaded', () => {
             if (isScheduled) {
                 let missing = false;
                 if (!inputTanggal.value) {
-                    showError(inputTanggal, errorTanggal, 'Tanggal wajib diisi');
+                    showError(inputTanggal, errorTanggal, L.tanggal_wajib || 'Tanggal wajib diisi');
                     isValid = false;
                     missing = true;
                 }
                 if (!inputJam.value) {
-                    showError(inputJam, errorJam, 'Jam wajib diisi');
+                    showError(inputJam, errorJam, L.jam_wajib || 'Jam wajib diisi');
                     isValid = false;
                     missing = true;
                 }
@@ -317,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!missing) {
                     const selectedDateTime = new Date(`${inputTanggal.value}T${inputJam.value}`);
                     if (isNaN(selectedDateTime.getTime()) || selectedDateTime <= new Date()) {
-                        showError(null, errorWaktu, 'Waktu pengiriman harus setelah waktu sekarang');
+                        showError(null, errorWaktu, L.waktu_setelah || 'Waktu pengiriman harus setelah waktu sekarang');
                         inputTanggal.classList.add('is-invalid');
                         inputJam.classList.add('is-invalid');
                         isValid = false;
@@ -327,7 +334,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (!isValid) {
                 e.preventDefault();
-                window.showImkNotifToast('Periksa kembali kolom formulir yang masih kosong atau tidak valid.', 'gagal');
+                window.showImkNotifToast(
+                    L.toast_periksa || 'Periksa kembali kolom formulir yang masih kosong atau tidak valid.',
+                    'gagal'
+                );
             }
         });
     }

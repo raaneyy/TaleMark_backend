@@ -12,6 +12,19 @@ class AdminLaporanAkunController extends Controller
 {
     public function index()
     {
+        // Otomatis buka blokir akun yang durasi ban sementaranya sudah lewat
+        if (Schema::hasColumn('users', 'status_akun') && Schema::hasColumn('users', 'banned_until')) {
+            DB::table('users')
+                ->where('status_akun', 'diblokir')
+                ->whereNotNull('banned_until')
+                ->where('banned_until', '<=', now())
+                ->update([
+                    'status_akun'  => 'aktif',
+                    'banned_until' => null,
+                    'updated_at'   => now(),
+                ]);
+        }
+
         $rows = DB::table('laporan')
             ->leftJoin('users', 'laporan.id_user', '=', 'users.id')
             ->leftJoin('post', 'laporan.id_post', '=', 'post.id_post')
@@ -28,7 +41,6 @@ class AdminLaporanAkunController extends Controller
                 'post_author.name as nama_penulis_post',
                 'post_author.email as email_penulis_post'
             )
-
             ->orderByDesc('laporan.id_laporan')
             ->get();
 
@@ -115,29 +127,28 @@ class AdminLaporanAkunController extends Controller
                     ? 'Komentar #' . $row->id_komentar
                     : (!empty($row->id_review) ? 'Review #' . $row->id_review : 'Akun');
 
-             $bannedUntilText = !empty($row->user_banned_until)
-                 ? Carbon::parse($row->user_banned_until)->locale('id')->isoFormat('D MMMM YYYY, HH:mm') . ' WIB'
-                 : 'Permanen';
+                $bannedUntilText = !empty($row->user_banned_until)
+                    ? Carbon::parse($row->user_banned_until)->locale('id')->isoFormat('D MMMM YYYY, HH:mm') . ' WIB'
+                    : 'Permanen';
 
-             $laporanAkun[] = [
-                 'id'              => $row->id_laporan,
-                 'username'        => $username,
-                 'inisial'         => $inisial,
-                 'terdaftar'       => !empty($row->user_created_at)
-                     ? Carbon::parse($row->user_created_at)->locale('id')->diffForHumans()
-                     : 'Pengguna TaleMark',
-                 'pelapor_count'   => 1,
-                 'alasan'          => $row->alasan ?? '-',
-                 'bukti'           => "Target laporan: {$targetJenis} (Akun Terlapor ID #{$row->id_user}).",
-                 'kategori'        => $kategori,
-                 'status'          => $statusUi,
-                 'tingkat_risiko'  => $risiko,
-                 'tindakan'        => $tindakan,
-                 'banned_until'    => $bannedUntilText,
-                 'tanggal_ditutup' => $tglTutup,
-                 'ditangani_oleh'  => !empty($row->id_admin) ? 'Admin #' . $row->id_admin : 'Admin',
-             ];
-
+                $laporanAkun[] = [
+                    'id'              => $row->id_laporan,
+                    'username'        => $username,
+                    'inisial'         => $inisial,
+                    'terdaftar'       => !empty($row->user_created_at)
+                        ? Carbon::parse($row->user_created_at)->locale('id')->diffForHumans()
+                        : 'Pengguna TaleMark',
+                    'pelapor_count'   => 1,
+                    'alasan'          => $row->alasan ?? '-',
+                    'bukti'           => "Target laporan: {$targetJenis} (Akun Terlapor ID #{$row->id_user}).",
+                    'kategori'        => $kategori,
+                    'status'          => $statusUi,
+                    'tingkat_risiko'  => $risiko,
+                    'tindakan'        => $tindakan,
+                    'banned_until'    => $bannedUntilText,
+                    'tanggal_ditutup' => $tglTutup,
+                    'ditangani_oleh'  => !empty($row->id_admin) ? 'Admin #' . $row->id_admin : 'Admin',
+                ];
             }
         }
 
@@ -151,7 +162,6 @@ class AdminLaporanAkunController extends Controller
             'jumlahLaporanPostingan'
         ));
     }
-
 
     public function ignore($id)
     {
@@ -176,18 +186,36 @@ class AdminLaporanAkunController extends Controller
             ->with('success', 'Peringatan berhasil dicatat dan laporan ditutup.');
     }
 
-
     public function ban(Request $request, $id)
     {
         $laporan = DB::table('laporan')->where('id_laporan', $id)->first();
 
+        // Tentukan tanggal selesai ban (null jika permanen)
+        $isPermanen = $request->boolean('is_permanent') || $request->boolean('permanent') || $request->input('ban_type') === 'permanent';
+        $bannedUntil = null;
+
+        if (!$isPermanen) {
+            if ($request->filled('banned_until')) {
+                $bannedUntil = Carbon::parse($request->input('banned_until'));
+            } elseif ($request->filled('end_date')) {
+                $jamSelesai = $request->input('end_time') ?: '23:59';
+                $bannedUntil = Carbon::parse($request->input('end_date') . ' ' . $jamSelesai);
+            }
+        }
+
         if ($laporan && !empty($laporan->id_user) && Schema::hasColumn('users', 'status_akun')) {
+            $updateUser = [
+                'status_akun' => 'diblokir',
+                'updated_at'  => now(),
+            ];
+
+            if (Schema::hasColumn('users', 'banned_until')) {
+                $updateUser['banned_until'] = $bannedUntil;
+            }
+
             DB::table('users')
                 ->where('id', $laporan->id_user)
-                ->update([
-                    'status_akun' => 'diblokir',
-                    'updated_at'  => now(),
-                ]);
+                ->update($updateUser);
         }
 
         $this->updateStatusLaporan($id, 'selesai', 'BANNED');
@@ -197,18 +225,23 @@ class AdminLaporanAkunController extends Controller
             ->with('success', 'Akun berhasil diblokir dan laporan diselesaikan.');
     }
 
-
     public function unban($id)
     {
         $laporan = DB::table('laporan')->where('id_laporan', $id)->first();
 
         if ($laporan && !empty($laporan->id_user) && Schema::hasColumn('users', 'status_akun')) {
+            $updateUser = [
+                'status_akun' => 'aktif',
+                'updated_at'  => now(),
+            ];
+
+            if (Schema::hasColumn('users', 'banned_until')) {
+                $updateUser['banned_until'] = null;
+            }
+
             DB::table('users')
                 ->where('id', $laporan->id_user)
-                ->update([
-                    'status_akun' => 'aktif',
-                    'updated_at'  => now(),
-                ]);
+                ->update($updateUser);
         }
 
         $this->updateStatusLaporan($id, 'selesai');
@@ -217,7 +250,6 @@ class AdminLaporanAkunController extends Controller
             ->route('admin.laporan-akun')
             ->with('success', 'Blokir akun berhasil dibuka.');
     }
-
 
     public function hidePost($id)
     {
@@ -268,7 +300,6 @@ class AdminLaporanAkunController extends Controller
             ->with('success', 'Postingan dan laporannya berhasil dihapus secara permanen.');
     }
 
-
     private function resolveHiddenPostStatus(): string
     {
         $column = DB::selectOne("SHOW COLUMNS FROM `post` LIKE 'post_status'");
@@ -282,7 +313,6 @@ class AdminLaporanAkunController extends Controller
 
         return 'privat';
     }
-
 
     private function updateStatusLaporan($id, string $status, ?string $tindakan = null): void
     {

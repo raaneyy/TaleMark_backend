@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Halaman login admin TaleMark - aplikasi pelacak bacaan">
-    <title>Login Admin — TaleMark</title>
+    <meta name="description" content="{{ __('Halaman login admin TaleMark - aplikasi pelacak bacaan') }}">
+    <title>{{ __('Login Admin') }} — TaleMark</title>
 
     {{-- Google Fonts: Newsreader + Inter --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,7 +24,7 @@
             <div class="login-brand">
                 <img
                     src="{{ asset('images/logo-talemark.png') }}"
-                    alt="Logo TaleMark"
+                    alt="{{ __('Logo TaleMark') }}"
                     class="brand-logo"
                 >
             </div>
@@ -32,19 +32,15 @@
             {{-- ===== KOLOM KANAN: Form login ===== --}}
             <div class="login-form-section">
 
-                <h1 class="form-title">Masuk Sebagai Admin</h1>
+                <h1 class="form-title">{{ __('Masuk Sebagai Admin') }}</h1>
 
-                {{-- Area pesan error dari server (dikosongkan dulu, backend yang mengisi) --}}
+                {{-- Area pesan error dari server --}}
                 @if(session('error'))
                     <div class="alert-error" role="alert">
                         {{ session('error') }}
                     </div>
                 @endif
 
-                {{--
-                    TODO: Ganti action="#" dengan route login dari backend,
-                    contoh: action="{{ route('admin.login.post') }}"
-                --}}
                 <form
                     id="login-form"
                     action="{{ route('admin.login.post') }}"
@@ -53,35 +49,35 @@
                 >
                     @csrf
 
-            {{-- Field email --}}
-            <div class="form-group">
-                <label class="form-label" for="email">EMAIL</label>
-                <input
-                    class="form-input"
-                    type="email"
-                    id="email"
-                    name="email"
-                    placeholder="Masukkan email"
-                    autocomplete="email"
-                    value="{{ old('email') }}"
-                    required
-                >
+                    {{-- Field email --}}
+                    <div class="form-group">
+                        <label class="form-label" for="email">{{ __('EMAIL') }}</label>
+                        <input
+                            class="form-input"
+                            type="email"
+                            id="email"
+                            name="email"
+                            placeholder="{{ __('Masukkan email') }}"
+                            autocomplete="email"
+                            value="{{ old('email') }}"
+                            required
+                        >
 
-                {{-- Pesan error validasi browser (diisi oleh JS) --}}
-                <span class="field-error" id="error-email" role="alert"></span>
+                        {{-- Pesan error validasi browser (diisi oleh JS) --}}
+                        <span class="field-error" id="error-email" role="alert"></span>
 
-                {{-- Pesan error validasi server (diisi oleh backend) --}}
-                @error('email')
-                    <span class="field-error">{{ $message }}</span>
-                @enderror
-            </div>
+                        {{-- Pesan error validasi server (diisi oleh backend) --}}
+                        @error('email')
+                            <span class="field-error">{{ $message }}</span>
+                        @enderror
+                    </div>
 
                     {{-- Field kata sandi --}}
                     <div class="form-group">
                         {{-- Baris label + link "Lupa?" --}}
                         <div class="label-row">
-                            <label class="form-label" for="password">KATA SANDI</label>
-                            <a href="{{ route('password.request') }}" class="link-forgot">Lupa?</a>
+                            <label class="form-label" for="password">{{ __('KATA SANDI') }}</label>
+                            <a href="{{ route('password.request') }}" class="link-forgot">{{ __('Lupa?') }}</a>
                         </div>
 
                         {{-- Input password dengan tombol show/hide --}}
@@ -99,7 +95,7 @@
                                 type="button"
                                 class="btn-toggle-password"
                                 id="btn-toggle-password"
-                                aria-label="Tampilkan atau sembunyikan kata sandi"
+                                aria-label="{{ __('Tampilkan atau sembunyikan kata sandi') }}"
                             >
                                 {{-- Ikon mata biasa (password terlihat) — disembunyikan secara default --}}
                                 <svg id="icon-eye" xmlns="http://www.w3.org/2000/svg" width="20" height="20"
@@ -129,7 +125,7 @@
 
                     {{-- Tombol submit --}}
                     <button type="submit" class="btn-submit" id="btn-submit">
-                        Masuk
+                        {{ __('Masuk') }}
                     </button>
 
                 </form>

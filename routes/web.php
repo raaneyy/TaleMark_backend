@@ -95,10 +95,12 @@ Route::middleware(\App\Http\Middleware\CekAdmin::class)->prefix('admin')->group(
     // Setting Akun
     Route::get('/profil', [AdminProfilController::class, 'show'])->name('admin.profil');
     Route::put('/profil', [AdminProfilController::class, 'update'])->name('admin.profil.update');
+    Route::put('/bahasa', [AdminProfilController::class, 'updateBahasa'])->name('admin.bahasa.update');
 
     // Logout
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('admin.logout');
 });
+
 
 
 

@@ -1,10 +1,9 @@
 {{-- resources/views/admin/dashboard.blade.php
      Halaman Ringkasan (Dashboard) Admin TaleMark
-     Data memakai dummy langsung di sini — backend dikerjakan terpisah
 --}}
 @extends('layouts.admin')
 
-@section('title', 'Ringkasan')
+@section('title', __('Ringkasan'))
 
 {{-- CSS khusus dashboard --}}
 @section('styles')
@@ -331,7 +330,7 @@
             width: 100%;
             border-collapse: collapse;
             font-size: 13px;
-            table-layout: fixed;   /* lebar kolom tetap, tidak ikut isi */
+            table-layout: fixed;
         }
         .log-table th {
             background: #F9FAFB;
@@ -345,13 +344,12 @@
             border-bottom: 1px solid #E5E7EB;
         }
         .log-table td {
-            height: 64px;          /* tinggi baris tetap di semua halaman */
+            height: 64px;
             padding: 0 16px;
             border-bottom: 1px solid #F3F4F6;
             color: #374151;
             vertical-align: middle;
         }
-        /* Teks panjang dipotong "…" supaya baris tidak membesar */
         .log-cell,
         .log-main,
         .log-sub {
@@ -361,7 +359,6 @@
         }
         .log-table tbody tr:last-child td { border-bottom: 0; }
         .log-table tbody tr:hover { background: #FAFAFA; }
-        /* Baris pengisi: tak terlihat, hanya menjaga tinggi tabel tetap */
         .log-table tbody tr.log-filler:hover { background: transparent; }
         .log-table tbody tr.log-filler td { border-bottom-color: transparent; }
         .log-table td.log-empty {
@@ -426,7 +423,6 @@
 
         /* HP: tabel berubah jadi kartu */
         @media (max-width: 640px) {
-            /* Pop-up jadi layar penuh di HP */
             .log-modal { padding: 0; }
             .log-modal-dialog {
                 width: 100%;
@@ -497,10 +493,7 @@
     $tanggalAcuan = $tanggalAcuan ?? now()->toDateString();
     $logPengguna  = $logPengguna ?? [];
     $logBuku      = $logBuku ?? [];
-
-    /* Data genre untuk kartu distribusi */
-    $genres = $genres ?? [];
-
+    $genres       = $genres ?? [];
 @endphp
 
 {{-- =============================================
@@ -508,7 +501,9 @@
      ============================================= --}}
 <div class="page-header">
     <div class="page-header-left">
-        <h1 class="page-title"> Statistik Platform</h1>    </div>
+        <h1 class="page-title">{{ __('Statistik Platform') }}</h1>
+    </div>
+</div>
 
 {{-- =============================================
      BARIS TENGAH: kolom kiri (lebar) + kolom kanan (sempit)
@@ -529,22 +524,22 @@
             {{-- Header grafik --}}
             <div class="chart-card-header">
                 <div class="chart-card-header-left">
-                    <p class="chart-section-label">Statistik Pengguna</p>
-                    <h2 class="chart-card-title">Total Pengguna Aktif</h2>
+                    <p class="chart-section-label">{{ __('Statistik Pengguna') }}</p>
+                    <h2 class="chart-card-title">{{ __('Total Pengguna Aktif') }}</h2>
                 </div>
                 <div class="chart-card-header-right">
                     {{-- Legenda --}}
                     <div class="chart-legend">
                         <div class="legend-item">
                             <span class="legend-dot black"></span>
-                            <span>Pengguna Aktif</span>
+                            <span>{{ __('Pengguna Aktif') }}</span>
                         </div>
                     </div>
                     {{-- Filter periode --}}
                     <div class="chart-filter" data-chart="pengguna">
-                        <button type="button" class="chart-filter-btn active" data-periode="minggu">Minggu</button>
-                        <button type="button" class="chart-filter-btn" data-periode="bulan">Bulan</button>
-                        <button type="button" class="chart-filter-btn" data-periode="tahun">Tahun</button>
+                        <button type="button" class="chart-filter-btn active" data-periode="minggu">{{ __('Minggu') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="bulan">{{ __('Bulan') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="tahun">{{ __('Tahun') }}</button>
                     </div>
                 </div>
             </div>
@@ -558,7 +553,7 @@
                     <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
                 </svg>
                 <p class="chart-info-text" id="infoPengguna"></p>
-                <a href="#detail-log" class="chart-info-link" data-log="pengguna">DETAIL LOG ANALITIK &rarr;</a>
+                <a href="#detail-log" class="chart-info-link" data-log="pengguna">{{ __('DETAIL LOG ANALITIK →') }}</a>
             </div>
 
         </div>
@@ -570,22 +565,22 @@
             {{-- Header grafik --}}
             <div class="chart-card-header">
                 <div class="chart-card-header-left">
-                    <p class="chart-section-label">statistik Buku</p>
-                    <h2 class="chart-card-title">Total Buku</h2>
+                    <p class="chart-section-label">{{ __('statistik Buku') }}</p>
+                    <h2 class="chart-card-title">{{ __('Total Buku') }}</h2>
                 </div>
                 <div class="chart-card-header-right">
                     {{-- Legenda --}}
                     <div class="chart-legend">
                         <div class="legend-item">
                             <span class="legend-dot gray"></span>
-                            <span>Total Buku</span>
+                            <span>{{ __('Total Buku') }}</span>
                         </div>
                     </div>
                     {{-- Filter periode --}}
                     <div class="chart-filter" data-chart="buku">
-                        <button type="button" class="chart-filter-btn active" data-periode="minggu">Minggu</button>
-                        <button type="button" class="chart-filter-btn" data-periode="bulan">Bulan</button>
-                        <button type="button" class="chart-filter-btn" data-periode="tahun">Tahun</button>
+                        <button type="button" class="chart-filter-btn active" data-periode="minggu">{{ __('Minggu') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="bulan">{{ __('Bulan') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="tahun">{{ __('Tahun') }}</button>
                     </div>
                 </div>
             </div>
@@ -599,7 +594,7 @@
                     <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
                 </svg>
                 <p class="chart-info-text" id="infoBuku"></p>
-                <a href="#detail-log" class="chart-info-link" data-log="buku">DETAIL LOG ANALITIK &rarr;</a>
+                <a href="#detail-log" class="chart-info-link" data-log="buku">{{ __('DETAIL LOG ANALITIK →') }}</a>
             </div>
 
         </div>
@@ -613,10 +608,10 @@
         <div class="card genre-card">
             <div class="genre-card-header">
                 <div>
-                    <p class="genre-section-label">Genre Paling Banyak Dibaca</p>
-                    <h2 class="genre-card-title">Genre Terpopuler</h2>
+                    <p class="genre-section-label">{{ __('Genre Paling Banyak Dibaca') }}</p>
+                    <h2 class="genre-card-title">{{ __('Genre Terpopuler') }}</h2>
                 </div>
-                <span class="genre-period">Bulan Ini</span>
+                <span class="genre-period">{{ __('Bulan Ini') }}</span>
             </div>
 
             {{-- Bar segmen horizontal --}}
@@ -632,8 +627,8 @@
                     <div class="genre-item">
                         <span class="genre-dot" style="background: {{ $genre['color'] }};"></span>
                         <div class="genre-item-info">
-                            <p class="genre-item-name">{{ $genre['name'] }}</p>
-                            <p class="genre-item-meta">{{ $genre['count'] }} judul</p>
+                            <p class="genre-item-name">{{ __($genre['name']) }}</p>
+                            <p class="genre-item-meta">{{ $genre['count'] }} {{ __('judul') }}</p>
                         </div>
                         <span class="genre-item-pct">{{ $genre['pct'] }}%</span>
                     </div>
@@ -661,7 +656,7 @@
     <div class="log-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="logJudul">
 
             {{-- Tombol tutup --}}
-            <button type="button" class="log-close" data-tutup-log aria-label="Tutup detail log">
+            <button type="button" class="log-close" data-tutup-log aria-label="{{ __('Tutup detail log') }}">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
@@ -670,16 +665,16 @@
             {{-- Header --}}
             <div class="log-header">
                 <div class="log-header-left">
-                    <p class="chart-section-label">Detail Log Analitik</p>
-                    <h2 class="chart-card-title" id="logJudul">Riwayat Pengguna</h2>
+                    <p class="chart-section-label">{{ __('Detail Log Analitik') }}</p>
+                    <h2 class="chart-card-title" id="logJudul">{{ __('Riwayat Pengguna') }}</h2>
                     <p class="log-periode-text" id="logPeriodeText"></p>
                 </div>
                 <div class="log-header-right">
                     {{-- Filter periode --}}
                     <div class="chart-filter" id="logPeriode">
-                        <button type="button" class="chart-filter-btn active" data-periode="minggu">Minggu</button>
-                        <button type="button" class="chart-filter-btn" data-periode="bulan">Bulan</button>
-                        <button type="button" class="chart-filter-btn" data-periode="tahun">Tahun</button>
+                        <button type="button" class="chart-filter-btn active" data-periode="minggu">{{ __('Minggu') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="bulan">{{ __('Bulan') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="tahun">{{ __('Tahun') }}</button>
                     </div>
                 </div>
             </div>
@@ -693,15 +688,15 @@
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                     </svg>
-                    <input type="search" class="log-input" id="logCari" placeholder="Cari…" aria-label="Cari data log">
+                    <input type="search" class="log-input" id="logCari" placeholder="{{ __('Cari…') }}" aria-label="{{ __('Cari data log') }}">
                 </label>
-                <select class="log-select" id="logStatus" aria-label="Filter status"></select>
+                <select class="log-select" id="logStatus" aria-label="{{ __('Filter status') }}"></select>
                 <button type="button" class="log-btn" id="logEkspor">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
                         <polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
                     </svg>
-                    Ekspor CSV
+                    {{ __('Ekspor CSV') }}
                 </button>
             </div>
 
@@ -732,17 +727,78 @@
     document.addEventListener('DOMContentLoaded', function () {
         const statistik = @json($statistik);
 
-        // Format angka gaya Indonesia: 1250 -> 1.250
+        @php
+            $langDashboard = [
+                'locale'            => app()->getLocale() === 'en' ? 'en-US' : 'id-ID',
+                'minggu'            => __('minggu ini'),
+                'bulan'             => __('bulan ini'),
+                'tahun'             => __('tahun ini'),
+                'pengguna_aktif'    => __('Pengguna Aktif'),
+                'satuan_pengguna'   => __('pengguna aktif'),
+                'total_buku'        => __('Total Buku'),
+                'satuan_buku'       => __('judul buku'),
+                'bertambah'         => __('bertambah'),
+                'berkurang'         => __('berkurang'),
+                'total_saat_ini'    => __('Total saat ini'),
+                'dalam'             => __('dalam'),
+                'riwayat_pengguna'  => __('Riwayat Pengguna'),
+                'riwayat_buku'      => __('Riwayat Buku'),
+                'cari_pengguna'     => __('Cari nama atau username…'),
+                'cari_buku'         => __('Cari judul, penulis, atau pengaju…'),
+                'semua_status'      => __('Semua status'),
+                'periode'           => __('Periode'),
+                'kosong'            => __('Tidak ada data pada periode atau filter ini.'),
+                'menampilkan'       => __('Menampilkan'),
+                'dari'              => __('dari'),
+                'data'              => __('data'),
+                'sebelumnya'        => __('Sebelumnya'),
+                'berikutnya'        => __('Berikutnya'),
+                'kol_pengguna'      => __('Pengguna'),
+                'kol_daftar'        => __('Tanggal Daftar'),
+                'kol_aktif'         => __('Aktif Terakhir'),
+                'kol_status'        => __('Status'),
+                'kol_judul'         => __('Judul Buku'),
+                'kol_genre'         => __('Genre'),
+                'kol_pengaju'       => __('Pengaju'),
+                'kol_masuk'         => __('Tanggal Masuk'),
+                'ring_pendaftar'    => __('Pendaftar Baru'),
+                'cat_terdaftar'     => __('akun terdaftar'),
+                'ring_total_aktif'  => __('Total Pengguna Aktif'),
+                'cat_platform'      => __('seluruh platform'),
+                'ring_nonaktif'     => __('Nonaktif'),
+                'cat_nonaktif'      => __('tidak aktif > 30 hari'),
+                'ring_dibanned'     => __('Dibanned'),
+                'cat_dibanned'      => __('akun diblokir'),
+                'ring_semua_buku'   => __('Total Semua Buku'),
+                'ring_disetujui'    => __('Disetujui'),
+                'cat_katalog'       => __('masuk katalog'),
+                'ring_menunggu'     => __('Menunggu Validasi'),
+                'cat_periksa'       => __('belum diperiksa'),
+                'ring_ditolak'      => __('Ditolak'),
+                'cat_kurasi'        => __('tidak lolos kurasi'),
+                'status_map'        => [
+                    'aktif'     => __('Aktif'),
+                    'nonaktif'  => __('Nonaktif'),
+                    'dibanned'  => __('Dibanned'),
+                    'disetujui' => __('Disetujui'),
+                    'menunggu'  => __('Menunggu'),
+                    'ditolak'   => __('Ditolak'),
+                ],
+            ];
+        @endphp
+        const L = @json($langDashboard);
+
+
         const formatAngka = (val) => (val === null || val === undefined)
             ? '-'
-            : new Intl.NumberFormat('id-ID').format(Math.round(val));
+            : new Intl.NumberFormat(L.locale).format(Math.round(val));
 
-        const teksPeriode = { minggu: 'minggu ini', bulan: 'bulan ini', tahun: 'tahun ini' };
+        const teksPeriode = { minggu: L.minggu, bulan: L.bulan, tahun: L.tahun };
 
         // Pengaturan tiap grafik
         const daftarGrafik = {
-            pengguna: { selector: '#chartPengguna', info: '#infoPengguna', nama: 'Pengguna Aktif', satuan: 'pengguna aktif', warna: '#111827' },
-            buku:     { selector: '#chartBuku',     info: '#infoBuku',     nama: 'Total Buku',     satuan: 'judul buku',     warna: '#9CA3AF' },
+            pengguna: { selector: '#chartPengguna', info: '#infoPengguna', nama: L.pengguna_aktif, satuan: L.satuan_pengguna, warna: '#111827' },
+            buku:     { selector: '#chartBuku',     info: '#infoBuku',     nama: L.total_buku,     satuan: L.satuan_buku,     warna: '#9CA3AF' },
         };
 
         // Isi kotak info: total terakhir + perubahan dalam periode
@@ -754,10 +810,10 @@
 
             const total   = data[data.length - 1];
             const selisih = total - data[0];
-            const arah    = selisih >= 0 ? 'bertambah' : 'berkurang';
+            const arah    = selisih >= 0 ? L.bertambah : L.berkurang;
 
-            el.innerHTML = 'Total saat ini <strong>' + formatAngka(total) + ' ' + cfg.satuan + '</strong>, '
-                + arah + ' <strong>' + formatAngka(Math.abs(selisih)) + '</strong> dalam ' + teksPeriode[periode] + '.';
+            el.innerHTML = L.total_saat_ini + ' <strong>' + formatAngka(total) + ' ' + cfg.satuan + '</strong>, '
+                + arah + ' <strong>' + formatAngka(Math.abs(selisih)) + '</strong> ' + L.dalam + ' ' + teksPeriode[periode] + '.';
         }
 
         // Membuat satu grafik garis
@@ -773,30 +829,18 @@
                     type: 'line',
                     height: 260,
                     fontFamily: 'Inter, system-ui, sans-serif',
-                    toolbar: {
-                        show: false
-                    },
+                    toolbar: { show: false },
                     animations: {
                         enabled: true,
                         easing: 'easeinout',
                         speed: 900,
-                        animateGradually: {
-                            enabled: true,
-                            delay: 150
-                        },
-                        dynamicAnimation: {
-                            enabled: true,
-                            speed: 450
-                        }
+                        animateGradually: { enabled: true, delay: 150 },
+                        dynamicAnimation: { enabled: true, speed: 450 }
                     },
-                    zoom: {
-                        enabled: false
-                    },
-                    // Grafik menyesuaikan lebar kartu saat layar berubah
+                    zoom: { enabled: false },
                     redrawOnParentResize: true,
                     redrawOnWindowResize: true
                 },
-                // Pengaturan khusus layar HP
                 responsive: [
                     {
                         breakpoint: 640,
@@ -812,20 +856,11 @@
                         }
                     }
                 ],
-                series: [
-                    {
-                        name: cfg.nama,
-                        data: awal.data
-                    }
-                ],
+                series: [{ name: cfg.nama, data: awal.data }],
                 xaxis: {
                     categories: awal.labels,
-                    axisBorder: {
-                        show: false
-                    },
-                    axisTicks: {
-                        show: false
-                    },
+                    axisBorder: { show: false },
+                    axisTicks: { show: false },
                     labels: {
                         style: {
                             colors: '#9CA3AF',
@@ -834,7 +869,6 @@
                         }
                     }
                 },
-                // Sumbu Y selalu dimulai dari 0, angka bulat
                 yaxis: {
                     min: 0,
                     forceNiceScale: true,
@@ -849,43 +883,25 @@
                     }
                 },
                 colors: [cfg.warna],
-                stroke: {
-                    curve: 'smooth',
-                    width: 2.5
-                },
+                stroke: { curve: 'smooth', width: 2.5 },
                 markers: {
                     size: 4,
                     colors: [cfg.warna],
                     strokeColors: '#FFFFFF',
                     strokeWidth: 2,
-                    hover: {
-                        size: 6
-                    }
+                    hover: { size: 6 }
                 },
-                dataLabels: {
-                    enabled: false
-                },
+                dataLabels: { enabled: false },
                 grid: {
                     borderColor: '#E5E7EB',
                     strokeDashArray: 4,
-                    padding: {
-                        top: 0,
-                        right: 8,
-                        bottom: 0,
-                        left: 8
-                    }
+                    padding: { top: 0, right: 8, bottom: 0, left: 8 }
                 },
-                legend: {
-                    show: false
-                },
+                legend: { show: false },
                 tooltip: {
                     theme: 'light',
-                    x: {
-                        show: true
-                    },
-                    y: {
-                        formatter: formatAngka
-                    },
+                    x: { show: true },
+                    y: { formatter: formatAngka },
                     style: {
                         fontSize: '12px',
                         fontFamily: 'Inter, system-ui, sans-serif'
@@ -939,73 +955,69 @@
 
         const logState = { tab: 'pengguna', periode: 'minggu', cari: '', status: 'semua', halaman: 1 };
 
-        // Cegah HTML dari data (keamanan saat data dari database)
         const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
         const keTanggal = (s) => new Date(String(s).replace(' ', 'T') + (String(s).length <= 10 ? 'T00:00:00' : ''));
-        const fmtTanggal = (s) => keTanggal(s).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+        const fmtTanggal = (s) => keTanggal(s).toLocaleDateString(L.locale, { day: 'numeric', month: 'short', year: 'numeric' });
         const fmtWaktu = (s) => {
             const d = keTanggal(s);
-            return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ', '
-                + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+            return d.toLocaleDateString(L.locale, { day: 'numeric', month: 'short' }) + ', '
+                + d.toLocaleTimeString(L.locale, { hour: '2-digit', minute: '2-digit' });
         };
-        const badge = (status) => '<span class="log-badge ' + esc(status) + '">' + esc(status.charAt(0).toUpperCase() + status.slice(1)) + '</span>';
+        const labelStatus = (s) => L.status_map[s] || (s.charAt(0).toUpperCase() + s.slice(1));
+        const badge = (status) => '<span class="log-badge ' + esc(status) + '">' + esc(labelStatus(status)) + '</span>';
 
-        // Susunan kolom & status untuk tiap tab
         const logConfig = {
             pengguna: {
-                judul: 'Riwayat Pengguna',
+                judul: L.riwayat_pengguna,
                 kolomTanggal: 'daftar',
-                placeholder: 'Cari nama atau username…',
+                placeholder: L.cari_pengguna,
                 status: ['aktif', 'nonaktif', 'dibanned'],
                 lebar: ['34%', '22%', '26%', '18%'],
                 kolom: [
-                    { label: 'Pengguna',       isi: r => '<div class="log-main" title="' + esc(r.nama) + '">' + esc(r.nama) + '</div><div class="log-sub" title="@' + esc(r.username) + '">@' + esc(r.username) + '</div>' },
-                    { label: 'Tanggal Daftar', isi: r => fmtTanggal(r.daftar) },
-                    { label: 'Aktif Terakhir', isi: r => fmtWaktu(r.login) },
-                    { label: 'Status',         isi: r => badge(r.status) },
+                    { label: L.kol_pengguna, isi: r => '<div class="log-main" title="' + esc(r.nama) + '">' + esc(r.nama) + '</div><div class="log-sub" title="@' + esc(r.username) + '">@' + esc(r.username) + '</div>' },
+                    { label: L.kol_daftar,   isi: r => fmtTanggal(r.daftar) },
+                    { label: L.kol_aktif,    isi: r => fmtWaktu(r.login) },
+                    { label: L.kol_status,   isi: r => badge(r.status) },
                 ],
                 cari: r => (r.nama + ' ' + r.username).toLowerCase(),
-                csv: { header: ['Nama', 'Username', 'Tanggal Daftar', 'Aktif Terakhir', 'Status'], baris: r => [r.nama, r.username, r.daftar, r.login, r.status] },
+                csv: { header: [L.kol_pengguna, 'Username', L.kol_daftar, L.kol_aktif, L.kol_status], baris: r => [r.nama, r.username, r.daftar, r.login, labelStatus(r.status)] },
                 ringkasan: (rows) => [
-                    { label: 'Pendaftar Baru',       nilai: rows.length, catatan: 'akun terdaftar' },
-                    { label: 'Total Pengguna Aktif', nilai: logData.pengguna.filter(r => r.status === 'aktif').length, catatan: 'seluruh platform' },
-                    { label: 'Nonaktif',             nilai: logData.pengguna.filter(r => r.status === 'nonaktif').length, catatan: 'tidak aktif > 30 hari' },
-                    { label: 'Dibanned',             nilai: logData.pengguna.filter(r => r.status === 'dibanned').length, catatan: 'akun diblokir' },
+                    { label: L.ring_pendaftar,   nilai: rows.length, catatan: L.cat_terdaftar },
+                    { label: L.ring_total_aktif, nilai: logData.pengguna.filter(r => r.status === 'aktif').length, catatan: L.cat_platform },
+                    { label: L.ring_nonaktif,    nilai: logData.pengguna.filter(r => r.status === 'nonaktif').length, catatan: L.cat_nonaktif },
+                    { label: L.ring_dibanned,    nilai: logData.pengguna.filter(r => r.status === 'dibanned').length, catatan: L.cat_dibanned },
                 ],
-
             },
             buku: {
-                judul: 'Riwayat Buku',
+                judul: L.riwayat_buku,
                 kolomTanggal: 'tanggal',
-                placeholder: 'Cari judul, penulis, atau pengaju…',
+                placeholder: L.cari_buku,
                 status: ['disetujui', 'menunggu', 'ditolak'],
                 lebar: ['32%', '23%', '17%', '15%', '13%'],
                 kolom: [
-                    { label: 'Judul Buku',    isi: r => '<div class="log-main" title="' + esc(r.judul) + '">' + esc(r.judul) + '</div><div class="log-sub" title="' + esc(r.penulis) + '">' + esc(r.penulis) + '</div>' },
-                    { label: 'Genre',         isi: r => '<span title="' + esc(r.genre) + '">' + esc(r.genre) + '</span>' },
-                    { label: 'Pengaju',       isi: r => '@' + esc(r.pengaju) },
-                    { label: 'Tanggal Masuk', isi: r => fmtTanggal(r.tanggal) },
-                    { label: 'Status',        isi: r => badge(r.status) },
+                    { label: L.kol_judul,   isi: r => '<div class="log-main" title="' + esc(r.judul) + '">' + esc(r.judul) + '</div><div class="log-sub" title="' + esc(r.penulis) + '">' + esc(r.penulis) + '</div>' },
+                    { label: L.kol_genre,   isi: r => '<span title="' + esc(r.genre) + '">' + esc(r.genre) + '</span>' },
+                    { label: L.kol_pengaju, isi: r => '@' + esc(r.pengaju) },
+                    { label: L.kol_masuk,   isi: r => fmtTanggal(r.tanggal) },
+                    { label: L.kol_status,  isi: r => badge(r.status) },
                 ],
                 cari: r => (r.judul + ' ' + r.penulis + ' ' + r.pengaju).toLowerCase(),
-                csv: { header: ['Judul', 'Penulis', 'Genre', 'Pengaju', 'Tanggal Masuk', 'Status'], baris: r => [r.judul, r.penulis, r.genre, r.pengaju, r.tanggal, r.status] },
+                csv: { header: [L.kol_judul, 'Author', L.kol_genre, L.kol_pengaju, L.kol_masuk, L.kol_status], baris: r => [r.judul, r.penulis, r.genre, r.pengaju, r.tanggal, labelStatus(r.status)] },
                 ringkasan: (rows) => [
-                    { label: 'Total Semua Buku',  nilai: logData.buku.length, catatan: 'seluruh platform' },
-                    { label: 'Disetujui',         nilai: rows.filter(r => r.status === 'disetujui').length, catatan: 'masuk katalog' },
-                    { label: 'Menunggu Validasi', nilai: rows.filter(r => r.status === 'menunggu').length, catatan: 'belum diperiksa' },
-                    { label: 'Ditolak',           nilai: rows.filter(r => r.status === 'ditolak').length, catatan: 'tidak lolos kurasi' },
+                    { label: L.ring_semua_buku, nilai: logData.buku.length, catatan: L.cat_platform },
+                    { label: L.ring_disetujui,  nilai: rows.filter(r => r.status === 'disetujui').length, catatan: L.cat_katalog },
+                    { label: L.ring_menunggu,   nilai: rows.filter(r => r.status === 'menunggu').length, catatan: L.cat_periksa },
+                    { label: L.ring_ditolak,    nilai: rows.filter(r => r.status === 'ditolak').length, catatan: L.cat_kurasi },
                 ],
-
             },
         };
 
-        // Rentang tanggal untuk minggu / bulan / tahun berjalan
         function rentangPeriode(periode) {
             const a = new Date(tanggalAcuan);
             let mulai, akhir;
             if (periode === 'minggu') {
-                const geser = (a.getDay() + 6) % 7; // Senin = 0
+                const geser = (a.getDay() + 6) % 7;
                 mulai = new Date(a.getFullYear(), a.getMonth(), a.getDate() - geser);
                 akhir = new Date(mulai.getFullYear(), mulai.getMonth(), mulai.getDate() + 6, 23, 59, 59);
             } else if (periode === 'bulan') {
@@ -1020,8 +1032,8 @@
 
         function teksRentang(periode) {
             const { mulai, akhir } = rentangPeriode(periode);
-            const f = (d) => d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-            return 'Periode ' + f(mulai) + ' – ' + f(akhir);
+            const f = (d) => d.toLocaleDateString(L.locale, { day: 'numeric', month: 'long', year: 'numeric' });
+            return L.periode + ' ' + f(mulai) + ' – ' + f(akhir);
         }
 
         function dataPeriode() {
@@ -1044,8 +1056,8 @@
         function isiStatusSelect() {
             const cfg = logConfig[logState.tab];
             const sel = document.getElementById('logStatus');
-            sel.innerHTML = '<option value="semua">Semua status</option>'
-                + cfg.status.map(s => '<option value="' + s + '">' + s.charAt(0).toUpperCase() + s.slice(1) + '</option>').join('');
+            sel.innerHTML = '<option value="semua">' + esc(L.semua_status) + '</option>'
+                + cfg.status.map(s => '<option value="' + s + '">' + esc(labelStatus(s)) + '</option>').join('');
             sel.value = logState.status;
             document.getElementById('logCari').placeholder = cfg.placeholder;
         }
@@ -1059,10 +1071,8 @@
         function renderLog() {
             const cfg = logConfig[logState.tab];
 
-            // Teks periode
             document.getElementById('logPeriodeText').textContent = teksRentang(logState.periode);
 
-            // Ringkasan
             document.getElementById('logSummary').innerHTML = cfg.ringkasan(dataPeriode()).map(s =>
                 '<div class="log-summary-item">'
                 + '<p class="log-summary-label">' + esc(s.label) + '</p>'
@@ -1071,15 +1081,12 @@
                 + '</div>'
             ).join('');
 
-            // Lebar kolom tetap (sama di semua halaman)
             document.getElementById('logCols').innerHTML =
                 cfg.lebar.map(w => '<col style="width:' + w + '">').join('');
 
-            // Header tabel
             document.getElementById('logHead').innerHTML =
                 '<tr>' + cfg.kolom.map(k => '<th>' + esc(k.label) + '</th>').join('') + '</tr>';
 
-            // Isi tabel + halaman
             const rows = dataTersaring();
             const totalHalaman = Math.max(1, Math.ceil(rows.length / PER_HALAMAN));
             logState.halaman = Math.min(logState.halaman, totalHalaman);
@@ -1088,10 +1095,8 @@
 
             let isiTabel = tampil.length
                 ? tampil.map(r => '<tr>' + cfg.kolom.map(k => '<td data-label="' + esc(k.label) + '"><div class="log-cell">' + k.isi(r) + '</div></td>').join('') + '</tr>').join('')
-                : '<tr><td class="log-empty" colspan="' + cfg.kolom.length + '">Tidak ada data pada periode atau filter ini.</td></tr>';
+                : '<tr><td class="log-empty" colspan="' + cfg.kolom.length + '">' + esc(L.kosong) + '</td></tr>';
 
-            // Baris kosong pengisi supaya tinggi tabel selalu sama (PER_HALAMAN baris)
-            // di halaman terakhir yang datanya kurang dari PER_HALAMAN
             const sisa = PER_HALAMAN - Math.max(tampil.length, 1);
             const barisKosong = '<tr class="log-filler" aria-hidden="true">'
                 + '<td><div class="log-cell"><div class="log-main">&nbsp;</div><div class="log-sub">&nbsp;</div></div></td>'
@@ -1102,15 +1107,14 @@
             document.getElementById('logBody').innerHTML = isiTabel;
 
             document.getElementById('logInfo').textContent = rows.length
-                ? 'Menampilkan ' + (awal + 1) + '–' + (awal + tampil.length) + ' dari ' + rows.length + ' data'
-                : '0 data';
+                ? L.menampilkan + ' ' + (awal + 1) + '–' + (awal + tampil.length) + ' ' + L.dari + ' ' + rows.length + ' ' + L.data
+                : '0 ' + L.data;
 
-            // Tombol halaman
-            let tombol = '<button type="button" class="log-page-btn" data-halaman="' + (logState.halaman - 1) + '" ' + (logState.halaman === 1 ? 'disabled' : '') + ' aria-label="Sebelumnya">&lsaquo;</button>';
+            let tombol = '<button type="button" class="log-page-btn" data-halaman="' + (logState.halaman - 1) + '" ' + (logState.halaman === 1 ? 'disabled' : '') + ' aria-label="' + esc(L.sebelumnya) + '">&lsaquo;</button>';
             for (let i = 1; i <= totalHalaman; i++) {
                 tombol += '<button type="button" class="log-page-btn ' + (i === logState.halaman ? 'active' : '') + '" data-halaman="' + i + '">' + i + '</button>';
             }
-            tombol += '<button type="button" class="log-page-btn" data-halaman="' + (logState.halaman + 1) + '" ' + (logState.halaman === totalHalaman ? 'disabled' : '') + ' aria-label="Berikutnya">&rsaquo;</button>';
+            tombol += '<button type="button" class="log-page-btn" data-halaman="' + (logState.halaman + 1) + '" ' + (logState.halaman === totalHalaman ? 'disabled' : '') + ' aria-label="' + esc(L.berikutnya) + '">&rsaquo;</button>';
             document.getElementById('logPages').innerHTML = tombol;
         }
 
@@ -1132,7 +1136,6 @@
             renderLog();
         }
 
-        // Buka & tutup pop-up detail log
         let pemicuLog = null;
         function bukaLog(pemicu) {
             const modal = document.getElementById('detail-log');
@@ -1171,7 +1174,6 @@
                 renderLog();
             });
 
-            // Ekspor data yang sedang tampil (sesuai periode & filter) ke CSV
             document.getElementById('logEkspor').addEventListener('click', () => {
                 const cfg = logConfig[logState.tab];
                 const sel = (v) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
@@ -1189,8 +1191,6 @@
                 URL.revokeObjectURL(url);
             });
 
-            // Tombol "DETAIL LOG ANALITIK" di kartu grafik:
-            // buka tab yang sesuai dengan periode yang sama seperti grafiknya
             document.querySelectorAll('.chart-info-link[data-log]').forEach(link => {
                 link.addEventListener('click', (e) => {
                     e.preventDefault();
@@ -1202,11 +1202,9 @@
                 });
             });
 
-            // Tutup lewat tombol X atau klik area gelap
             document.querySelectorAll('[data-tutup-log]').forEach(el =>
                 el.addEventListener('click', tutupLog));
 
-            // Tutup dengan tombol Esc
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && !document.getElementById('detail-log').hidden) tutupLog();
             });
