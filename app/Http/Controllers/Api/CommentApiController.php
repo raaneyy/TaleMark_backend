@@ -117,6 +117,7 @@ class CommentApiController extends Controller
             if (preg_match('/^(.+?)\s*\[(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2})(?:\|#(\d+))?\]:\s*(.*)$/', $line, $m)) {
                 $replies[] = [
                     'reply_index' => $index,
+                    'id_user' => $replyUserId,
                     'author_name' => trim($m[1]),
                     'time_ago' => $this->formatTimeAgo($m[2]),
                     'body' => trim($m[4]),
@@ -128,6 +129,7 @@ class CommentApiController extends Controller
                 $sepPos = strpos($line, ': ');
                 $replies[] = [
                     'reply_index' => $index,
+                    'id_user' => null,
                     'author_name' => $sepPos !== false ? trim(substr($line, 0, $sepPos)) : 'Balasan',
                     'time_ago' => $fallbackTimeAgo,
                     'body' => $sepPos !== false ? trim(substr($line, $sepPos + 2)) : $line,
@@ -151,7 +153,7 @@ class CommentApiController extends Controller
         }
 
         $post = DB::table('post')->where('id_post', $idPost)->first();
-        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+        if (!$post || !empty($post->disembunyikan_admin) || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
             return BlockHelper::notAvailableResponse();
         }
 
@@ -250,7 +252,7 @@ class CommentApiController extends Controller
         }
 
         $post = DB::table('post')->where('id_post', $idPost)->first();
-        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+        if (!$post || !empty($post->disembunyikan_admin) || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
             return BlockHelper::notAvailableResponse();
         }
 
@@ -299,7 +301,7 @@ class CommentApiController extends Controller
         }
 
         $post = DB::table('post')->where('id_post', $komentar->id_post)->first();
-        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+        if (!$post || !empty($post->disembunyikan_admin) || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
             return BlockHelper::notAvailableResponse();
         }
 
@@ -411,7 +413,7 @@ class CommentApiController extends Controller
         }
 
         $post = DB::table('post')->where('id_post', $komentar->id_post)->first();
-        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+        if (!$post || !empty($post->disembunyikan_admin) || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
             return BlockHelper::notAvailableResponse();
         }
 

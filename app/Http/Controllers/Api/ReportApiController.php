@@ -71,6 +71,7 @@ class ReportApiController extends Controller
                 'post.id_post',
                 'post.id_user',
                 'post.post_status',
+                'post.disembunyikan_admin',
                 'post.caption',
                 'kutipan.isi_kutipan',
                 'buku.book_name',
@@ -78,7 +79,7 @@ class ReportApiController extends Controller
             )
             ->first();
 
-        if (!$post || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
+        if (!$post || !empty($post->disembunyikan_admin) || BlockHelper::isBlockedBetween((int) $user->id, (int) $post->id_user)) {
          return BlockHelper::notAvailableResponse();
         }
 

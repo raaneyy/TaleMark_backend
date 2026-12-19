@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\CommentApiController;
 use App\Http\Controllers\Api\FavoriteApiController;
 use App\Http\Controllers\Api\LibraryBookController;
 use App\Http\Controllers\Api\PostApiController;
+use App\Http\Controllers\Api\ProfileApiController;
 use App\Http\Controllers\Api\RecommendationController;
 use App\Http\Controllers\Api\ReportApiController;
 use App\Http\Controllers\Api\ReviewApiController;
@@ -78,6 +79,8 @@ Route::middleware([
     Route::delete('/reviews/{idReview}', [ReviewApiController::class, 'destroy']);
     // mengelola postinga di feed
     Route::get('/posts', [PostApiController::class, 'index']);
+    Route::get('/posts/search', [PostApiController::class, 'search'])
+        ->middleware('throttle:30,1');
     Route::post('/posts', [PostApiController::class, 'store']);
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);
@@ -94,4 +97,20 @@ Route::middleware([
     Route::get('/blocked-users', [BlockApiController::class, 'index']);
     Route::post('/users/{idUser}/block', [BlockApiController::class, 'store']);
     Route::delete('/users/{idUser}/block', [BlockApiController::class, 'destroy']);
+    // pencarian pengguna (dibatasi 30 permintaan per menit)
+    Route::get('/users/search', [ProfileApiController::class, 'searchUsers'])
+        ->middleware('throttle:30,1');
+    // profil pengguna
+    Route::get('/users/{idUser}/profile', [ProfileApiController::class, 'show'])
+        ->whereNumber('idUser');
+    // ikuti & batal ikuti pengguna
+    Route::post('/users/{idUser}/follow', [ProfileApiController::class, 'follow'])
+        ->whereNumber('idUser');
+    Route::delete('/users/{idUser}/follow', [ProfileApiController::class, 'unfollow'])
+        ->whereNumber('idUser');
+    // daftar pengikut & mengikuti (bertahap per halaman)
+    Route::get('/users/{idUser}/followers', [ProfileApiController::class, 'followers'])
+        ->whereNumber('idUser');
+    Route::get('/users/{idUser}/following', [ProfileApiController::class, 'following'])
+        ->whereNumber('idUser');
 });

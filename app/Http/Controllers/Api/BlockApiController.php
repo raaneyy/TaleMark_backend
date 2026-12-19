@@ -114,37 +114,35 @@ class BlockApiController extends Controller
 
         $targetName = $target->name ?? 'Pengguna';
 
-        $alreadyBlocked = DB::table('user_blocks')
-            ->where('blocker_id', $user->id)
-            ->where('blocked_id', $targetId)
-            ->exists();
+        $inserted = 0;
 
-        if ($alreadyBlocked) {
+        DB::transaction(function () use ($user, $targetId, &$inserted) {
+            // Simpan blokir secara idempoten (aman dari ketukan ganda bersamaan)
+            $inserted = DB::table('user_blocks')->insertOrIgnore([
+                'blocker_id' => $user->id,
+                'blocked_id' => $targetId,
+                'created_at' => now(),
+            ]);
+
+            // Putus hubungan follow dua arah (A -> B dan B -> A) dalam satu transaksi
+            DB::table('user_follows')
+                ->where(function ($q) use ($user, $targetId) {
+                    $q->where('follower_id', $user->id)
+                        ->where('following_id', $targetId);
+                })
+                ->orWhere(function ($q) use ($user, $targetId) {
+                    $q->where('follower_id', $targetId)
+                        ->where('following_id', $user->id);
+                })
+                ->delete();
+        });
+
+        if ($inserted === 0) {
             return response()->json([
                 'success' => true,
                 'already_blocked' => true,
                 'message' => $targetName . ' sudah diblokir.',
             ], 200);
-        }
-
-        try {
-            DB::table('user_blocks')->insert([
-                'blocker_id' => $user->id,
-                'blocked_id' => $targetId,
-                'created_at' => now(),
-            ]);
-        } catch (QueryException $e) {
-            // Aman terhadap ketukan ganda bersamaan (race condition)
-            $sqlState = $e->errorInfo[0] ?? null;
-            $driverCode = $e->errorInfo[1] ?? null;
-            if ($sqlState === '23000' && (int) $driverCode === 1062) {
-                return response()->json([
-                    'success' => true,
-                    'already_blocked' => true,
-                    'message' => $targetName . ' sudah diblokir.',
-                ], 200);
-            }
-            throw $e;
         }
 
         return response()->json([
