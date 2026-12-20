@@ -242,4 +242,71 @@ class LibraryBookTest extends TestCase
         $this->assertDatabaseMissing('library_books', ['id' => $book->id]);
         $this->assertDatabaseHas('library_books', ['id' => $otherBook->id]);
     }
+
+    public function test_library_accepts_and_returns_last_page_for_api_and_manual_books(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $apiBook = $this->postJson('/api/library', [
+            'open_library_key' => '/works/OL999W',
+            'title' => 'Dune',
+            'author' => 'Frank Herbert',
+            'number_of_pages_median' => 400,
+            'last_page' => 100,
+            'status' => LibraryBook::STATUS_CURRENTLY_READING,
+        ]);
+
+        $apiBook->assertCreated()
+            ->assertJsonPath('data.total_pages', 400)
+            ->assertJsonPath('data.current_page', 100)
+            ->assertJsonPath('data.last_page', 100)
+            ->assertJsonPath('data.progress', 0.25)
+            ->assertJsonPath('data.current_session_progress', 0.25);
+
+        $manualBook = $this->postJson('/api/library', [
+            'title' => 'Laskar Pelangi',
+            'author' => 'Andrea Hirata',
+            'total_pages' => 200,
+        ]);
+
+        $manualBook->assertCreated()
+            ->assertJsonPath('data.total_pages', 200)
+            ->assertJsonPath('data.current_page', 0)
+            ->assertJsonPath('data.last_page', 0)
+            ->assertJsonPath('data.progress', 0)
+            ->assertJsonPath('data.current_session_progress', 0);
+
+        $manualId = $manualBook->json('data.id');
+
+        $this->patchJson("/api/library/{$manualId}", [
+            'last_page' => 50,
+        ])->assertOk()
+            ->assertJsonPath('data.current_page', 50)
+            ->assertJsonPath('data.last_page', 50)
+            ->assertJsonPath('data.progress', 0.25)
+            ->assertJsonPath('data.current_session_progress', 0.25);
+
+        $this->postJson('/api/library', [
+            'title' => 'Too Far',
+            'author' => 'Tester',
+            'total_pages' => 100,
+            'last_page' => 101,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['current_page']);
+
+        $finishedBook = $this->postJson('/api/library', [
+            'title' => 'Finished Book',
+            'author' => 'Tester',
+            'total_pages' => 150,
+            'last_page' => 20,
+            'status' => LibraryBook::STATUS_FINISHED,
+        ]);
+
+        $finishedBook->assertCreated()
+            ->assertJsonPath('data.current_page', 150)
+            ->assertJsonPath('data.last_page', 150)
+            ->assertJsonPath('data.progress', 1)
+            ->assertJsonPath('data.current_session_progress', 1);
+    }
 }

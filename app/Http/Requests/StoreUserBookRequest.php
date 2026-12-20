@@ -22,6 +22,7 @@ class StoreUserBookRequest extends FormRequest
         $penerbit = $this->input('penerbit', $this->input('publisher'));
         $kategori = $this->input('kategori', $this->input('genre'));
         $halaman = $this->input('halaman', $this->input('page'));
+        $currentPage = $this->input('current_page', $this->input('last_page'));
         $sinopsis = $this->input('sinopsis', $this->input('synopsis'));
         $negara = $this->input('negara', $this->input('country'));
         $rawIsbn = $this->input('isbn');
@@ -42,6 +43,7 @@ class StoreUserBookRequest extends FormRequest
             'penerbit' => is_string($penerbit) && trim($penerbit) !== '' ? trim($penerbit) : null,
             'kategori' => is_string($kategori) && trim($kategori) !== '' ? trim($kategori) : null,
             'halaman' => $halaman === '' ? null : $halaman,
+            'current_page' => $currentPage === '' ? null : $currentPage,
             'tahun_terbit' => $this->input('tahun_terbit') === '' ? null : $this->input('tahun_terbit'),
             'sinopsis' => is_string($sinopsis) && trim($sinopsis) !== '' ? trim($sinopsis) : null,
             'negara' => is_string($negara) && trim($negara) !== '' ? trim($negara) : null,
@@ -63,6 +65,7 @@ class StoreUserBookRequest extends FormRequest
             'kategori' => ['nullable', 'string', 'max:100'],
             'format' => ['nullable', 'string', Rule::in(Buku::FORMAT_LIST)],
             'halaman' => ['nullable', 'integer', 'min:1', 'max:10000'],
+            'current_page' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'tahun_terbit' => ['nullable', 'integer', 'min:1000', 'max:'.(now()->year + 1)],
             'sinopsis' => ['nullable', 'string', 'max:2000'],
             'negara' => ['nullable', 'string', 'max:100'],
@@ -97,6 +100,9 @@ class StoreUserBookRequest extends FormRequest
             'halaman.integer' => 'Jumlah halaman harus berupa angka.',
             'halaman.min' => 'Jumlah halaman minimal 1.',
             'halaman.max' => 'Jumlah halaman maksimal 10000.',
+            'current_page.integer' => 'Halaman saat ini harus berupa angka.',
+            'current_page.min' => 'Halaman saat ini tidak boleh negatif.',
+            'current_page.max' => 'Halaman saat ini maksimal 10000.',
             'tahun_terbit.integer' => 'Tahun terbit harus berupa angka.',
             'tahun_terbit.min' => 'Tahun terbit tidak valid.',
             'tahun_terbit.max' => 'Tahun terbit tidak valid.',
@@ -117,6 +123,18 @@ class StoreUserBookRequest extends FormRequest
     {
         return [
             function (Validator $validator): void {
+                if (! $validator->errors()->hasAny(['halaman', 'current_page'])) {
+                    $totalPages = $this->input('halaman');
+                    $currentPage = $this->input('current_page');
+
+                    if ($totalPages !== null && $currentPage !== null && (int) $currentPage > (int) $totalPages) {
+                        $validator->errors()->add(
+                            'current_page',
+                            'Halaman saat ini tidak boleh melebihi total halaman buku.'
+                        );
+                    }
+                }
+
                 if ($validator->errors()->hasAny(['judul', 'penulis'])) {
                     return;
                 }

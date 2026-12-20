@@ -38,6 +38,8 @@ class BookSearchTest extends TestCase
             ->assertJsonPath('data.0.authors.0', 'J. R. R. Tolkien')
             ->assertJsonPath('data.0.first_publish_year', 1937)
             ->assertJsonPath('data.0.total_pages', 310)
+            ->assertJsonPath('data.0.page', 310)
+            ->assertJsonPath('data.0.number_of_pages_median', 310)
             ->assertJsonPath('data.0.cover_url', 'https://covers.openlibrary.org/b/id/12345-M.jpg?default=false')
             ->assertJsonPath('data.0.edition_count', 20)
             ->assertJsonPath('data.0.isbn.0', '9780000000001')

@@ -21,6 +21,8 @@ class LibraryBookController extends Controller
     public function index(Request $request): JsonResponse
     {
         $this->normalizeStatusInput($request);
+        // FIX #2: terima "true"/"false" dari query string.
+        $this->normalizeBooleanInput($request, ['is_favorite']);
 
         $validated = $request->validate([
             'status' => ['sometimes', 'string', Rule::in(LibraryBook::STATUSES)],
@@ -103,6 +105,13 @@ class LibraryBookController extends Controller
         $book->user_id = $userId;
         $book->save();
 
+        // FIX #6: konsisten dengan update() -- buku yang langsung "finished"
+        // saat ditambahkan juga dicatat sebagai aktivitas membaca.
+        // Hapus blok ini kalau memang tidak ingin dihitung.
+        if ($book->status === LibraryBook::STATUS_FINISHED) {
+            $this->recorder->record($userId, (int) $book->current_page, true);
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Buku berhasil ditambahkan ke library.',
@@ -142,9 +151,17 @@ class LibraryBookController extends Controller
         $oldStatus = (string) $book->status;
         $oldCoverImagePath = $book->cover_image_path;
 
+        // FIX #1: kalau client mengirim balik cover_url hasil output kita
+        // (URL storage), anggap itu "tidak berubah" -- jangan hapus cover upload.
+        if (array_key_exists('cover_url', $validated)
+            && $validated['cover_url'] === $this->resolveCoverUrl($book)) {
+            unset($validated['cover_url']);
+        }
+
         if ($coverImage instanceof UploadedFile) {
             $validated['cover_image_path'] = $this->storeCoverImage($coverImage, $this->userId($request));
         } elseif (array_key_exists('cover_url', $validated)) {
+            // cover_url benar-benar diganti (URL eksternal baru atau null).
             $validated['cover_image_path'] = null;
         }
 
@@ -161,7 +178,11 @@ class LibraryBookController extends Controller
         $bookFinished = $oldStatus !== LibraryBook::STATUS_FINISHED
             && $book->status === LibraryBook::STATUS_FINISHED;
 
-        $this->recorder->record($this->userId($request), $pagesRead, $bookFinished);
+        // FIX #4: hanya catat aktivitas kalau memang ada progres baca.
+        // Ubah rating/favorit/deskripsi tidak dihitung sebagai membaca.
+        if ($pagesRead > 0 || $bookFinished) {
+            $this->recorder->record($this->userId($request), $pagesRead, $bookFinished);
+        }
 
         return response()->json([
             'success' => true,
@@ -186,6 +207,8 @@ class LibraryBookController extends Controller
     private function validatedBookData(Request $request, ?LibraryBook $book = null): array
     {
         $this->normalizeStatusInput($request);
+        // Form multipart (upload cover) mengirim boolean sebagai string.
+        $this->normalizeBooleanInput($request, ['is_favorite', 'is_archive_pick']);
         $input = $request->all();
 
         if (! array_key_exists('total_pages', $input)) {
@@ -196,6 +219,10 @@ class LibraryBookController extends Controller
                     break;
                 }
             }
+        }
+
+        if (! array_key_exists('current_page', $input) && array_key_exists('last_page', $input)) {
+            $request->merge(['current_page' => $input['last_page']]);
         }
 
         $openLibraryKeyRule = Rule::unique('library_books', 'open_library_key')
@@ -263,6 +290,30 @@ class LibraryBookController extends Controller
         }
     }
 
+    /**
+     * Ubah string "true"/"false"/"yes"/"no"/"on"/"off" menjadi boolean asli
+     * sebelum validasi. Nilai yang tidak dikenali dibiarkan agar tetap
+     * ditolak oleh rule `boolean`.
+     *
+     * @param  array<int, string>  $fields
+     */
+    private function normalizeBooleanInput(Request $request, array $fields): void
+    {
+        foreach ($fields as $field) {
+            $value = $request->input($field);
+
+            if (! is_string($value)) {
+                continue;
+            }
+
+            $bool = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+
+            if ($bool !== null) {
+                $request->merge([$field => $bool]);
+            }
+        }
+    }
+
     private function normalizeGenres(array &$validated): void
     {
         if (array_key_exists('genre', $validated) && ! array_key_exists('genres', $validated)) {
@@ -318,14 +369,29 @@ class LibraryBookController extends Controller
     }
 
     /**
+     * URL cover yang dilihat client: file upload (jika ada) atau URL eksternal.
+     */
+    private function resolveCoverUrl(LibraryBook $book): ?string
+    {
+        // Minor fix: pakai Storage::url() supaya tidak bergantung pada
+        // scheme/host request (aman di belakang proxy).
+        return $book->cover_image_path !== null
+            ? Storage::disk('public')->url($book->cover_image_path)
+            : $book->cover_url;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function bookData(LibraryBook $book): array
     {
         $genres = $book->genres ?? [];
-        $coverUrl = $book->cover_image_path !== null
-            ? Storage::disk('public')->url($book->cover_image_path)
-            : $book->cover_url;
+        $coverUrl = $this->resolveCoverUrl($book);
+        $totalPages = (int) ($book->total_pages ?? 0);
+        $currentPage = (int) ($book->current_page ?? 0);
+        $progress = $totalPages > 0
+            ? round(min($currentPage, $totalPages) / $totalPages, 4)
+            : 0.0;
 
         return [
             'id' => $book->id,
@@ -340,10 +406,8 @@ class LibraryBookController extends Controller
             'page' => $book->total_pages,
             'halaman' => $book->total_pages,
             'current_page' => $book->current_page,
-            
-            'progress' => $book->total_pages > 0
-                ? round($book->current_page / $book->total_pages, 4)
-                : 0.0,
+            // FIX #3: pakai $progress yang sudah di-clamp.
+            'progress' => $progress,
             'language' => $book->language,
             'genres' => $genres,
             'genre' => implode(', ', $genres),

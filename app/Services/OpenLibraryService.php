@@ -20,6 +20,8 @@ class OpenLibraryService
      *         authors: list<string>,
      *         first_publish_year: ?int,
      *         total_pages: int,
+     *         page: int,
+     *         number_of_pages_median: int,
      *         cover_url: ?string,
      *         edition_count: ?int,
      *         isbn: list<string>
@@ -69,6 +71,10 @@ class OpenLibraryService
                 $authors = is_array($book['author_name'] ?? null) ? $book['author_name'] : [];
                 $isbns = is_array($book['isbn'] ?? null) ? $book['isbn'] : [];
 
+                $totalPages = is_numeric($book['number_of_pages_median'] ?? null)
+                    ? max(0, (int) $book['number_of_pages_median'])
+                    : 0;
+
                 $books[] = [
                     'key' => is_string($book['key'] ?? null) ? $book['key'] : null,
                     'title' => $book['title'],
@@ -76,9 +82,9 @@ class OpenLibraryService
                     'first_publish_year' => is_numeric($book['first_publish_year'] ?? null)
                         ? (int) $book['first_publish_year']
                         : null,
-                    'total_pages' => is_numeric($book['number_of_pages_median'] ?? null)
-                        ? max(0, (int) $book['number_of_pages_median'])
-                        : 0,
+                    'total_pages' => $totalPages,
+                    'page' => $totalPages,
+                    'number_of_pages_median' => $totalPages,
                     'cover_url' => $coverId === null
                         ? null
                         : "https://covers.openlibrary.org/b/id/{$coverId}-M.jpg?default=false",

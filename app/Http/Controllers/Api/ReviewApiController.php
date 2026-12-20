@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\BlockHelper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -35,10 +36,14 @@ class ReviewApiController extends Controller
         // Kalau Flutter mengirim token, kita tahu mana ulasan milik pengguna ini
         $authUser = $request->user('sanctum');
         $myId = $authUser ? (int) $authUser->id : null;
+        $blockedIds = $myId !== null ? BlockHelper::getBlockedUserIds($myId) : [];
 
         $rows = DB::table('review')
             ->join('users', 'review.id_user', '=', 'users.id')
             ->where('review.id_buku', $idBuku)
+            ->when(!empty($blockedIds), function ($q) use ($blockedIds) {
+             $q->whereNotIn('review.id_user', $blockedIds);
+            })
             ->orderBy('review.created_at', 'desc')
             ->select(
                 'review.id_review',

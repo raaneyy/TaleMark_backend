@@ -3,13 +3,17 @@
 use App\Http\Controllers\Api\AccountApiController;
 use App\Http\Controllers\Api\PostInteractionController;
 use App\Http\Controllers\Api\AuthApiController;
+use App\Http\Controllers\Api\BlockApiController;
 use App\Http\Controllers\Api\BookApiController;
 use App\Http\Controllers\Api\BookController;
 use App\Http\Controllers\Api\BookSearchController;
+use App\Http\Controllers\Api\CommentApiController;
 use App\Http\Controllers\Api\FavoriteApiController;
 use App\Http\Controllers\Api\LibraryBookController;
 use App\Http\Controllers\Api\PostApiController;
+use App\Http\Controllers\Api\ProfileApiController;
 use App\Http\Controllers\Api\RecommendationController;
+use App\Http\Controllers\Api\ReportApiController;
 use App\Http\Controllers\Api\ReviewApiController;
 use App\Http\Controllers\Api\UserBookController;
 use App\Http\Controllers\ReadingStatisticController;
@@ -23,20 +27,20 @@ use Illuminate\Support\Facades\Route;
 Route::get('/hello', function () {
     return response()->json([
         'success' => true,
-        'message' => 'Laravel berhasil terhubung dengan Flutter!'
+        'message' => 'Laravel berhasil terhubung dengan Flutter!',
     ]);
 });
 
-//autentikasi pengguna
+// autentikasi pengguna
 Route::post('/register', [AuthApiController::class, 'register']);
 Route::post('/login', [AuthApiController::class, 'login']);
 Route::post('/login/google', [AuthApiController::class, 'loginWithGoogle']);
 
-//daftar buku & Filter buku (Genre, Negara, Tahun)
+// daftar buku & Filter buku (Genre, Negara, Tahun)
 Route::get('/books/search', BookSearchController::class)->name('books.search');
 Route::get('/books', [BookApiController::class, 'index']);
 Route::get('/books/filters', [BookApiController::class, 'filterOptions']);
-//ulasan & penilaian buku (melihat daftar ulasan)
+// ulasan & penilaian buku (melihat daftar ulasan)
 Route::get('/books/{idBuku}/reviews', [ReviewApiController::class, 'index']);
 
 // Endpoint yang membutuhkan token Sanctum
@@ -56,6 +60,8 @@ Route::middleware([
 ])->group(function () {
     Route::post('/user/change-password', [AuthApiController::class, 'changePassword']);
     Route::get('/user/books', [UserBookController::class, 'index']);
+    Route::get('/recommendations', [RecommendationController::class, 'index']);
+    Route::get('/books/trending', [RecommendationController::class, 'trending']);
     Route::match(['put', 'patch', 'post'], '/user/books/{buku}/status', [UserBookController::class, 'updateStatus']);
     Route::get('/user/book-submissions', [BookController::class, 'submissions']);
     Route::post('/books/manual', [BookController::class, 'storeManual']);
@@ -77,6 +83,10 @@ Route::middleware([
 
     // Mengelola postingan di feed
     Route::get('/posts', [PostApiController::class, 'index']);
+    Route::get('/posts/search', [PostApiController::class, 'search'])
+        ->middleware('throttle:30,1');
+    Route::get('/posts/my-books', [PostApiController::class, 'myLibraryBooks']);
+    Route::get('/posts/catalog-books', [PostApiController::class, 'catalogBooks']);
     Route::post('/posts', [PostApiController::class, 'store']);
     Route::put('/posts/{idPost}', [PostApiController::class, 'update']);
     Route::delete('/posts/{idPost}', [PostApiController::class, 'destroy']);

@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 
 class RecommendationController extends Controller
 {
@@ -28,7 +27,7 @@ class RecommendationController extends Controller
         $ownedBookKeys = [];
         $ownedOpenLibraryKeys = [];
         $userAuthors = [];
-        $userGenres = [];
+        $userGenreCounts = [];
 
         foreach ($userBooks as $book) {
             $ownedBookKeys[$this->bookKey($book->title ?? '', $book->author ?? '')] = true;
@@ -44,7 +43,10 @@ class RecommendationController extends Controller
             }
 
             foreach ($this->extractValidGenres($book->genres ?? null) as $genre) {
-                $userGenres[$this->normalizeText($genre)] = true;
+                $normalizedGenre = $this->normalizeText($genre);
+                if ($normalizedGenre !== '') {
+                    $userGenreCounts[$normalizedGenre] = ($userGenreCounts[$normalizedGenre] ?? 0) + 1;
+                }
             }
         }
 
@@ -79,7 +81,7 @@ class RecommendationController extends Controller
         $hasUserBooks = $userBooks->isNotEmpty();
 
         $scoredCandidates = collect($groupedCandidates)
-            ->map(function (array $group) use ($hasUserBooks, $userAuthors, $userGenres): array {
+            ->map(function (array $group) use ($hasUserBooks, $userAuthors, $userGenreCounts): array {
                 $book = $group['representative'];
                 $genres = $group['genres'];
                 $popularity = count($group['user_ids']);
@@ -97,8 +99,9 @@ class RecommendationController extends Controller
                         if ($normalizedGenre !== '' && ! isset($seenGenreKeys[$normalizedGenre])) {
                             $seenGenreKeys[$normalizedGenre] = true;
 
-                            if (isset($userGenres[$normalizedGenre])) {
-                                $score += 2;
+                            if (isset($userGenreCounts[$normalizedGenre])) {
+                                // Bobot skor berdasarkan seberapa sering genre dibaca pengguna
+                                $score += 2 * $userGenreCounts[$normalizedGenre];
                             }
                         }
                     }
@@ -112,7 +115,10 @@ class RecommendationController extends Controller
                         'book_name' => (string) $book->title,
                         'author' => $book->author,
                         'genre' => $genres[0] ?? '',
+                        'page' => $book->total_pages ?? null,
+                        'tahun' => $book->publication_year ?? null,
                         'cover' => $this->resolveCoverUrl($book),
+                        'rating' => (float) ($book->rating ?? 0),
                         'synopsis' => $book->description ?? null,
                         'popularitas' => $popularity,
                     ],
@@ -139,6 +145,82 @@ class RecommendationController extends Controller
         return response()->json([
             'success' => true,
             'data' => $scoredCandidates,
+        ]);
+    }
+
+    /**
+     * Buku trending: buku yang paling banyak dibaca oleh seluruh pengguna.
+     */
+    public function trending(Request $request): JsonResponse
+    {
+        $allBooks = DB::table('library_books')
+            ->orderBy('id')
+            ->get();
+
+        $grouped = [];
+
+        foreach ($allBooks as $book) {
+            $key = $this->bookKey($book->title ?? '', $book->author ?? '');
+            $validGenres = $this->extractValidGenres($book->genres ?? null);
+
+            if (! isset($grouped[$key])) {
+                $grouped[$key] = [
+                    'representative' => $book,
+                    'user_ids' => [],
+                    'genres' => $validGenres,
+                ];
+            } else {
+                $grouped[$key]['genres'] = array_values(array_unique(array_merge(
+                    $grouped[$key]['genres'],
+                    $validGenres
+                )));
+            }
+
+            $grouped[$key]['user_ids'][(int) $book->user_id] = true;
+        }
+
+        $trendingBooks = collect($grouped)
+            ->map(function (array $group): array {
+                $book = $group['representative'];
+                $genres = $group['genres'];
+                $readersCount = count($group['user_ids']);
+
+                return [
+                    'readers_count' => $readersCount,
+                    'item' => [
+                        'id' => (int) $book->id,
+                        'book_name' => (string) $book->title,
+                        'author' => $book->author,
+                        'genre' => $genres[0] ?? 'Buku',
+                        'cover_url' => $this->resolveCoverUrl($book),
+                        'tahun' => $book->publication_year ?? null,
+                        'page' => $book->total_pages ?? null,
+                        'rating' => (float) ($book->rating ?? 0),
+                        'synopsis' => $book->description ?? null,
+                        'readers_count' => $readersCount,
+                        'note' => $readersCount > 1
+                            ? "$readersCount pembaca membaca ini"
+                            : 'Sedang dibaca',
+                    ],
+                ];
+            })
+            ->sort(function (array $a, array $b): int {
+                if ($a['readers_count'] !== $b['readers_count']) {
+                    return $b['readers_count'] <=> $a['readers_count'];
+                }
+
+                return strcmp(
+                    $this->normalizeText($a['item']['book_name']),
+                    $this->normalizeText($b['item']['book_name'])
+                );
+            })
+            ->take(self::LIMIT)
+            ->pluck('item')
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $trendingBooks,
         ]);
     }
 
@@ -196,7 +278,7 @@ class RecommendationController extends Controller
 
         $coverImagePath = isset($book->cover_image_path) ? trim((string) $book->cover_image_path) : '';
         if ($coverImagePath !== '') {
-            return Storage::disk('public')->url($coverImagePath);
+            return request()->getSchemeAndHttpHost().'/storage/'.ltrim($coverImagePath, '/');
         }
 
         return null;
