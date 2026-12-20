@@ -251,4 +251,53 @@ class UserManualBookTest extends TestCase
         $this->assertSame(1, Buku::count());
         $this->assertSame(1, UserBook::count());
     }
+
+    public function test_manual_book_menyesuaikan_last_page_dan_progres(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('talemark-mobile')->plainTextToken;
+
+        $response = $this->withToken($token)->postJson('/api/books/manual', [
+            'judul' => 'Bumi Manusia',
+            'penulis' => 'Pramoedya Ananta Toer',
+            'halaman' => 200,
+            'last_page' => 50,
+            'status' => UserBook::STATUS_SEDANG_DIBACA,
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('user_book.current_page', 50)
+            ->assertJsonPath('user_book.last_page', 50)
+            ->assertJsonPath('user_book.total_pages', 200)
+            ->assertJsonPath('user_book.current_session_progress', 0.25);
+
+        $this->assertDatabaseHas('user_books', [
+            'user_id' => $user->id,
+            'current_page' => 50,
+            'total_pages' => 200,
+        ]);
+
+        $this->withToken($token)->postJson('/api/books/manual', [
+            'judul' => 'Anak Semua Bangsa',
+            'penulis' => 'Pramoedya Ananta Toer',
+            'halaman' => 200,
+            'last_page' => 201,
+            'status' => UserBook::STATUS_SEDANG_DIBACA,
+        ])->assertUnprocessable()
+            ->assertJsonValidationErrors(['current_page']);
+
+        $finishedResponse = $this->withToken($token)->postJson('/api/books/manual', [
+            'judul' => 'Jejak Langkah',
+            'penulis' => 'Pramoedya Ananta Toer',
+            'halaman' => 300,
+            'last_page' => 40,
+            'status' => UserBook::STATUS_SUDAH_DIBACA,
+        ]);
+
+        $finishedResponse->assertCreated()
+            ->assertJsonPath('user_book.current_page', 300)
+            ->assertJsonPath('user_book.last_page', 300)
+            ->assertJsonPath('user_book.total_pages', 300)
+            ->assertJsonPath('user_book.current_session_progress', 1);
+    }
 }

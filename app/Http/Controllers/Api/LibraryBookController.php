@@ -198,6 +198,10 @@ class LibraryBookController extends Controller
             }
         }
 
+        if (! array_key_exists('current_page', $input) && array_key_exists('last_page', $input)) {
+            $request->merge(['current_page' => $input['last_page']]);
+        }
+
         $openLibraryKeyRule = Rule::unique('library_books', 'open_library_key')
             ->where('user_id', $this->userId($request));
 
@@ -324,8 +328,13 @@ class LibraryBookController extends Controller
     {
         $genres = $book->genres ?? [];
         $coverUrl = $book->cover_image_path !== null
-            ? Storage::disk('public')->url($book->cover_image_path)
+            ? request()->getSchemeAndHttpHost().'/storage/'.ltrim($book->cover_image_path, '/')
             : $book->cover_url;
+        $totalPages = (int) ($book->total_pages ?? 0);
+        $currentPage = (int) ($book->current_page ?? 0);
+        $progress = $totalPages > 0
+            ? round(min($currentPage, $totalPages) / $totalPages, 4)
+            : 0.0;
 
         return [
             'id' => $book->id,
@@ -336,13 +345,13 @@ class LibraryBookController extends Controller
             'publisher' => $book->publisher,
             'publication_year' => $book->publication_year,
             'year' => $book->publication_year,
-            'total_pages' => $book->total_pages,
-            'page' => $book->total_pages,
-            'halaman' => $book->total_pages,
-            'current_page' => $book->current_page,
-            'progress' => $book->total_pages > 0
-                ? round($book->current_page / $book->total_pages, 4)
-                : 0.0,
+            'total_pages' => $totalPages,
+            'page' => $totalPages,
+            'halaman' => $totalPages,
+            'current_page' => $currentPage,
+            'last_page' => $currentPage,
+            'progress' => $progress,
+            'current_session_progress' => $progress,
             'language' => $book->language,
             'genres' => $genres,
             'genre' => implode(', ', $genres),

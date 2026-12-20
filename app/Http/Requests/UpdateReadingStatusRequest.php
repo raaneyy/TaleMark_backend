@@ -22,6 +22,10 @@ class UpdateReadingStatusRequest extends FormRequest
                 $this->merge(['status' => $normalized]);
             }
         }
+
+        if (! $this->exists('current_page') && $this->exists('last_page')) {
+            $this->merge(['current_page' => $this->input('last_page')]);
+        }
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Http\Controllers\AdminProfilController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Middleware\CekAdmin;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 
 // Halaman login admin (boleh dibuka tanpa login)
 Route::get('/admin/login', fn () => view('admin.login'))
@@ -61,3 +62,14 @@ Route::middleware('guest')->group(function () {
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])
         ->name('password.update');
 });
+
+// Fallback akses file storage publik jika symlink public/storage belum tersedia di Windows
+Route::get('/storage/{path}', function (string $path) {
+    $cleanPath = ltrim(str_replace(['..', '\\'], ['', '/'], $path), '/');
+
+    if ($cleanPath === '' || ! Storage::disk('public')->exists($cleanPath)) {
+        abort(404);
+    }
+
+    return Storage::disk('public')->response($cleanPath);
+})->where('path', '.*');

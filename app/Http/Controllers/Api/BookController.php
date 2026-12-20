@@ -88,12 +88,20 @@ class BookController extends Controller
                     'status_validasi' => Buku::STATUS_MENUNGGU,
                 ]);
 
+                $status = $validated['status'] ?? UserBook::STATUS_MAU_DIBACA;
+                $totalPages = isset($validated['halaman']) ? (int) $validated['halaman'] : 0;
+                $currentPage = isset($validated['current_page']) ? (int) $validated['current_page'] : 0;
+
+                if ($status === UserBook::STATUS_SUDAH_DIBACA && $totalPages > 0) {
+                    $currentPage = $totalPages;
+                }
+
                 $userBook = UserBook::create([
                     'user_id' => $userId,
                     'book_id' => $buku->id_buku,
-                    'status' => $validated['status'] ?? UserBook::STATUS_MAU_DIBACA,
-                    'current_page' => 0,
-                    'total_pages' => isset($validated['halaman']) ? (int) $validated['halaman'] : 0,
+                    'status' => $status,
+                    'current_page' => $currentPage,
+                    'total_pages' => $totalPages,
                     'rating' => null,
                     'finished_at' => null,
                 ]);
@@ -135,14 +143,21 @@ class BookController extends Controller
      */
     private function formatUserBook(UserBook $userBook): array
     {
+        $totalPages = (int) $userBook->total_pages;
+        $currentPage = (int) $userBook->current_page;
+
         return [
             'id' => $userBook->id,
             'user_id' => $userBook->user_id,
             'book_id' => $userBook->book_id,
             'status' => $userBook->status,
             'status_label' => $userBook->statusLabel(),
-            'current_page' => $userBook->current_page,
-            'total_pages' => $userBook->total_pages,
+            'current_page' => $currentPage,
+            'last_page' => $currentPage,
+            'total_pages' => $totalPages,
+            'current_session_progress' => $totalPages > 0
+                ? round(min($currentPage, $totalPages) / $totalPages, 4)
+                : 0.0,
             'rating' => $userBook->rating,
             'finished_at' => $userBook->finished_at?->toIso8601String(),
             'created_at' => $userBook->created_at?->toIso8601String(),
