@@ -111,19 +111,4 @@ Route::middleware('guest')->group(function () {
     // Simpan kata sandi baru
     Route::post('/reset-password', [ForgotPasswordController::class, 'reset'])
         ->name('password.update');
-<<<<<<< HEAD
 });
-=======
-});
-
-// Fallback akses file storage publik jika symlink public/storage belum tersedia di Windows
-Route::get('/storage/{path}', function (string $path) {
-    $cleanPath = ltrim(str_replace(['..', '\\'], ['', '/'], $path), '/');
-
-    if ($cleanPath === '' || ! Storage::disk('public')->exists($cleanPath)) {
-        abort(404);
-    }
-
-    return Storage::disk('public')->response($cleanPath);
-})->where('path', '.*');
->>>>>>> mergebranch
