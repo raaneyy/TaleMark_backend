@@ -62,3 +62,8 @@ Route::post('/audit-role-change', [RoleAuditController::class, 'store']);
 
 // Audit unauthorized action untuk Praktikum Tim (Nomor 5)
 Route::delete('/audit-restricted/users/{targetId}', [UnauthorizedAuditController::class, 'restrictedAction']);
+
+// API admin: kelola buku
+Route::middleware('auth:sanctum')->prefix('admin')->group(function () {
+    Route::apiResource('buku', \App\Http\Controllers\Api\AdminBukuApiController::class);
+});
