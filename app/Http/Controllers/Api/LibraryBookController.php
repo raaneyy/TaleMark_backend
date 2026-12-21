@@ -406,7 +406,6 @@ class LibraryBookController extends Controller
             'page' => $book->total_pages,
             'halaman' => $book->total_pages,
             'current_page' => $book->current_page,
-            // FIX #3: pakai $progress yang sudah di-clamp.
             'progress' => $progress,
             'language' => $book->language,
             'genres' => $genres,
