@@ -78,12 +78,13 @@
             min-width: 0;
         }
 
-        /* Dua grafik: berdampingan di layar lebar, bertumpuk di layar kecil */
+        /* Tiga grafik: sejajar 3 kolom di layar lebar, bertumpuk di layar kecil */
         .chart-row {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 24px;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 20px;
         }
+
         .chart-card,
         .genre-card {
             min-width: 0;
@@ -384,9 +385,11 @@
             white-space: nowrap;
         }
         .log-badge.aktif,
-        .log-badge.disetujui { background: #111827; color: #FFFFFF; }
+        .log-badge.disetujui,
+        .log-badge.selesai { background: #111827; color: #FFFFFF; }
         .log-badge.nonaktif,
-        .log-badge.menunggu  { background: #F3F4F6; color: #4B5563; border: 1px solid #E5E7EB; }
+        .log-badge.menunggu,
+        .log-badge.berlangsung { background: #F3F4F6; color: #4B5563; border: 1px solid #E5E7EB; }
         .log-badge.dibanned,
         .log-badge.ditolak   { background: #FEF2F2; color: #B91C1C; border: 1px solid #FECACA; }
 
@@ -493,6 +496,7 @@
     $tanggalAcuan = $tanggalAcuan ?? now()->toDateString();
     $logPengguna  = $logPengguna ?? [];
     $logBuku      = $logBuku ?? [];
+    $logMembaca   = $logMembaca ?? [];
     $genres       = $genres ?? [];
 @endphp
 
@@ -515,7 +519,7 @@
          ========================================= --}}
     <div class="mid-left">
 
-        {{-- Baris dua grafik (berdampingan di layar lebar) --}}
+        {{-- Baris tiga grafik (berdampingan di layar lebar) --}}
         <div class="chart-row">
 
         {{-- ----- KARTU GRAFIK TOTAL PENGGUNA AKTIF ----- --}}
@@ -565,7 +569,7 @@
             {{-- Header grafik --}}
             <div class="chart-card-header">
                 <div class="chart-card-header-left">
-                    <p class="chart-section-label">{{ __('statistik Buku') }}</p>
+                    <p class="chart-section-label">{{ __('Statistik Buku') }}</p>
                     <h2 class="chart-card-title">{{ __('Total Buku') }}</h2>
                 </div>
                 <div class="chart-card-header-right">
@@ -600,9 +604,49 @@
         </div>
         {{-- /kartu grafik buku --}}
 
+        {{-- ----- KARTU GRAFIK TOTAL WAKTU MEMBACA ----- --}}
+        <div class="card chart-card">
+
+            {{-- Header grafik --}}
+            <div class="chart-card-header">
+                <div class="chart-card-header-left">
+                    <p class="chart-section-label">{{ __('Statistik Membaca') }}</p>
+                    <h2 class="chart-card-title">{{ __('Total Waktu Membaca') }}</h2>
+                </div>
+                <div class="chart-card-header-right">
+                    {{-- Legenda --}}
+                    <div class="chart-legend">
+                        <div class="legend-item">
+                            <span class="legend-dot black"></span>
+                            <span>{{ __('Durasi Membaca (Menit)') }}</span>
+                        </div>
+                    </div>
+                    {{-- Filter periode --}}
+                    <div class="chart-filter" data-chart="membaca">
+                        <button type="button" class="chart-filter-btn active" data-periode="minggu">{{ __('Minggu') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="bulan">{{ __('Bulan') }}</button>
+                        <button type="button" class="chart-filter-btn" data-periode="tahun">{{ __('Tahun') }}</button>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Grafik Garis ApexCharts --}}
+            <div id="chartMembaca" class="chart-apex-wrapper"></div>
+
+            {{-- Kotak info di bawah grafik --}}
+            <div class="chart-info-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+                </svg>
+                <p class="chart-info-text" id="infoMembaca"></p>
+                <a href="#detail-log" class="chart-info-link" data-log="membaca">{{ __('DETAIL LOG ANALITIK →') }}</a>
+            </div>
+
+        </div>
+        {{-- /kartu grafik waktu membaca --}}
+
         </div>
         {{-- /chart-row --}}
-
 
         {{-- ----- KARTU DISTRIBUSI GENRE ----- --}}
         <div class="card genre-card">
@@ -737,14 +781,18 @@
                 'satuan_pengguna'   => __('pengguna aktif'),
                 'total_buku'        => __('Total Buku'),
                 'satuan_buku'       => __('judul buku'),
+                'waktu_membaca'     => __('Waktu Membaca'),
+                'satuan_membaca'    => __('menit'),
                 'bertambah'         => __('bertambah'),
                 'berkurang'         => __('berkurang'),
                 'total_saat_ini'    => __('Total saat ini'),
                 'dalam'             => __('dalam'),
                 'riwayat_pengguna'  => __('Riwayat Pengguna'),
                 'riwayat_buku'      => __('Riwayat Buku'),
+                'riwayat_membaca'   => __('Riwayat Waktu Membaca'),
                 'cari_pengguna'     => __('Cari nama atau username…'),
                 'cari_buku'         => __('Cari judul, penulis, atau pengaju…'),
+                'cari_membaca'      => __('Cari nama atau username pembaca…'),
                 'semua_status'      => __('Semua status'),
                 'periode'           => __('Periode'),
                 'kosong'            => __('Tidak ada data pada periode atau filter ini.'),
@@ -761,6 +809,9 @@
                 'kol_genre'         => __('Genre'),
                 'kol_pengaju'       => __('Pengaju'),
                 'kol_masuk'         => __('Tanggal Masuk'),
+                'kol_durasi'        => __('Durasi'),
+                'kol_mulai'         => __('Waktu Mulai'),
+                'kol_selesai'       => __('Waktu Selesai'),
                 'ring_pendaftar'    => __('Pendaftar Baru'),
                 'cat_terdaftar'     => __('akun terdaftar'),
                 'ring_total_aktif'  => __('Total Pengguna Aktif'),
@@ -776,18 +827,27 @@
                 'cat_periksa'       => __('belum diperiksa'),
                 'ring_ditolak'      => __('Ditolak'),
                 'cat_kurasi'        => __('tidak lolos kurasi'),
+                'ring_total_menit'  => __('Total Waktu (Periode)'),
+                'cat_menit_periode' => __('akumulasi menit baca'),
+                'ring_sesi_baca'    => __('Jumlah Sesi Baca'),
+                'cat_sesi_tercatat' => __('sesi timer tercatat'),
+                'ring_rata_sesi'    => __('Rata-rata per Sesi'),
+                'cat_menit_sesi'    => __('menit per sesi'),
+                'ring_semua_menit'  => __('Total Seluruh Waktu'),
+                'cat_semua_waktu'   => __('menit sepanjang waktu'),
                 'status_map'        => [
-                    'aktif'     => __('Aktif'),
-                    'nonaktif'  => __('Nonaktif'),
-                    'dibanned'  => __('Dibanned'),
-                    'disetujui' => __('Disetujui'),
-                    'menunggu'  => __('Menunggu'),
-                    'ditolak'   => __('Ditolak'),
+                    'aktif'       => __('Aktif'),
+                    'nonaktif'    => __('Nonaktif'),
+                    'dibanned'    => __('Dibanned'),
+                    'disetujui'   => __('Disetujui'),
+                    'menunggu'    => __('Menunggu'),
+                    'ditolak'     => __('Ditolak'),
+                    'selesai'     => __('Selesai'),
+                    'berlangsung' => __('Berlangsung'),
                 ],
             ];
         @endphp
         const L = @json($langDashboard);
-
 
         const formatAngka = (val) => (val === null || val === undefined)
             ? '-'
@@ -799,13 +859,14 @@
         const daftarGrafik = {
             pengguna: { selector: '#chartPengguna', info: '#infoPengguna', nama: L.pengguna_aktif, satuan: L.satuan_pengguna, warna: '#111827' },
             buku:     { selector: '#chartBuku',     info: '#infoBuku',     nama: L.total_buku,     satuan: L.satuan_buku,     warna: '#9CA3AF' },
+            membaca:  { selector: '#chartMembaca',  info: '#infoMembaca',  nama: L.waktu_membaca,  satuan: L.satuan_membaca,  warna: '#111827' },
         };
 
         // Isi kotak info: total terakhir + perubahan dalam periode
         function perbaruiInfo(kunci, periode) {
             const cfg  = daftarGrafik[kunci];
             const el   = document.querySelector(cfg.info);
-            const data = (statistik[kunci][periode].data || []).filter(v => v !== null);
+            const data = (statistik[kunci] && statistik[kunci][periode] && statistik[kunci][periode].data || []).filter(v => v !== null);
             if (!el || data.length === 0) return;
 
             const total   = data[data.length - 1];
@@ -917,12 +978,14 @@
 
         const chartAktif = {
             pengguna: buatGrafik('pengguna'),
-            buku: buatGrafik('buku'),
+            buku:     buatGrafik('buku'),
+            membaca:  buatGrafik('membaca'),
         };
 
         // Klik filter Minggu / Bulan / Tahun
         document.querySelectorAll('.chart-filter').forEach(function (grup) {
             const kunci = grup.dataset.chart;
+            if (!kunci) return;
 
             grup.querySelectorAll('.chart-filter-btn').forEach(function (tombol) {
                 tombol.addEventListener('click', function () {
@@ -948,7 +1011,8 @@
            ============================================= */
         const logData = {
             pengguna: @json(array_values($logPengguna)),
-            buku: @json(array_values($logBuku)),
+            buku:     @json(array_values($logBuku)),
+            membaca:  @json(array_values($logMembaca)),
         };
         const tanggalAcuan = new Date(@json($tanggalAcuan) + 'T00:00:00');
         const PER_HALAMAN = 8;
@@ -1010,6 +1074,33 @@
                     { label: L.ring_menunggu,   nilai: rows.filter(r => r.status === 'menunggu').length, catatan: L.cat_periksa },
                     { label: L.ring_ditolak,    nilai: rows.filter(r => r.status === 'ditolak').length, catatan: L.cat_kurasi },
                 ],
+            },
+            membaca: {
+                judul: L.riwayat_membaca,
+                kolomTanggal: 'mulai',
+                placeholder: L.cari_membaca,
+                status: ['selesai', 'berlangsung'],
+                lebar: ['30%', '16%', '20%', '20%', '14%'],
+                kolom: [
+                    { label: L.kol_pengguna, isi: r => '<div class="log-main" title="' + esc(r.nama) + '">' + esc(r.nama) + '</div><div class="log-sub" title="@' + esc(r.username) + '">@' + esc(r.username) + '</div>' },
+                    { label: L.kol_durasi,   isi: r => '<strong>' + formatAngka(r.durasi) + ' ' + esc(L.satuan_membaca) + '</strong>' },
+                    { label: L.kol_mulai,    isi: r => fmtWaktu(r.mulai) },
+                    { label: L.kol_selesai,  isi: r => r.selesai === '-' ? '-' : fmtWaktu(r.selesai) },
+                    { label: L.kol_status,   isi: r => badge(r.status) },
+                ],
+                cari: r => (r.nama + ' ' + r.username).toLowerCase(),
+                csv: { header: [L.kol_pengguna, 'Username', L.kol_durasi, L.kol_mulai, L.kol_selesai, L.kol_status], baris: r => [r.nama, r.username, r.durasi + ' ' + L.satuan_membaca, r.mulai, r.selesai, labelStatus(r.status)] },
+                ringkasan: (rows) => {
+                    const totalPeriode = rows.reduce((acc, r) => acc + (Number(r.durasi) || 0), 0);
+                    const totalSemua   = logData.membaca.reduce((acc, r) => acc + (Number(r.durasi) || 0), 0);
+                    const rataRata     = rows.length ? Math.round(totalPeriode / rows.length) : 0;
+                    return [
+                        { label: L.ring_total_menit, nilai: totalPeriode, catatan: L.cat_menit_periode },
+                        { label: L.ring_sesi_baca,   nilai: rows.length,  catatan: L.cat_sesi_tercatat },
+                        { label: L.ring_rata_sesi,   nilai: rataRata,     catatan: L.cat_menit_sesi },
+                        { label: L.ring_semua_menit, nilai: totalSemua,   catatan: L.cat_semua_waktu },
+                    ];
+                },
             },
         };
 

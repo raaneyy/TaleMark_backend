@@ -188,8 +188,11 @@ document.addEventListener('DOMContentLoaded', () => {
         applyStatusFilter();
     };
 
-    if (tabLaporanAkun) tabLaporanAkun.addEventListener('click', () => switchTab('akun'));
+        if (tabLaporanAkun) tabLaporanAkun.addEventListener('click', () => switchTab('akun'));
     if (tabLaporanPostingan) tabLaporanPostingan.addEventListener('click', () => switchTab('postingan'));
+
+    // Aktifkan tab Laporan Akun secara default saat halaman dimuat
+    switchTab('akun');
 
     // --------------------------------------------------------------------------
     // 4. Pop-up Banned Duration

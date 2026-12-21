@@ -22,7 +22,16 @@
 
     {{-- CSS tambahan dari halaman anak --}}
     @yield('styles')
+
+    <style>
+        @media (min-width: 1024px) {
+            body {
+                zoom: 0.78;
+            }
+        }
+    </style>
 </head>
+
 <body>
 
 {{-- Overlay gelap saat sidebar terbuka di mobile --}}

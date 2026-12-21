@@ -17,8 +17,8 @@
      ============================================= --}}
 <div class="report-stats-grid" role="tablist" aria-label="{{ __('Pemilih jenis laporan') }}">
 
-    {{-- Kartu Pemilih 1: Laporan Akun --}}
-    <button type="button" class="stat-card selector-card" id="tabLaporanAkun" role="tab" aria-selected="false" aria-controls="sectionLaporanAkun" tabindex="0">
+    {{-- Kartu Pemilih 1: Laporan Akun (Aktif secara default) --}}
+    <button type="button" class="stat-card selector-card is-active" id="tabLaporanAkun" role="tab" aria-selected="true" aria-controls="sectionLaporanAkun" tabindex="0">
         <span class="stat-card-label">{{ __('LAPORAN AKUN') }}</span>
         <span class="stat-card-number">{{ $jumlahLaporanAkun ?? 0 }}</span>
         <h3 class="stat-card-title">{{ __('Laporan Akun Membutuhkan Review') }}</h3>
@@ -46,6 +46,7 @@
     </button>
 
 </div>
+
 
 {{-- =============================================
      BARIS FILTER (RATA KIRI, TEPAT DI BAWAH KARTU PEMILIH)
