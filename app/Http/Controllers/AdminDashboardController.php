@@ -4,43 +4,134 @@ namespace App\Http\Controllers;
 
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
-/**
- * Controller untuk resources/views/admin/dashboard.blade.php
- * Mengirim $statistik ke grafik "Total Pengguna Aktif" dan "Total Buku"
- * dengan filter Minggu / Bulan / Tahun.
- * Memakai DB::table (sama seperti AdminAuthController), tanpa model.
- */
 class AdminDashboardController extends Controller
 {
-    // ===== SESUAIKAN DENGAN DATABASE KAMU =====
-    private const TABEL_PENGGUNA = 'users';      // nama tabel pengguna/pembaca
-    private const TABEL_BUKU     = 'buku';       // nama tabel buku
-    private const KOLOM_TANGGAL  = 'created_at'; // kolom tanggal daftar/dibuat
+    private const TABEL_PENGGUNA = 'users';
+    private const KOLOM_TANGGAL  = 'created_at';
 
-    /**
-     * Definisi "pengguna aktif".
-     * Contoh lain:
-     *   ->where('status', 'aktif')
-     */
     private function queryPenggunaAktif()
     {
-        return DB::table(self::TABEL_PENGGUNA)->where('is_active', 1);
+        $query = DB::table(self::TABEL_PENGGUNA);
+
+        // Hanya filter is_active jika kolomnya memang ada di tabel users
+        if (Schema::hasColumn(self::TABEL_PENGGUNA, 'is_active')) {
+            $query->where('is_active', 1);
+        }
+
+        return $query;
     }
 
     private function queryBuku()
     {
-        return DB::table(self::TABEL_BUKU);
+        $tabelBuku = Schema::hasTable('books') ? 'books' : 'buku';
+        return DB::table($tabelBuku);
     }
 
-    public function index()
+     public function index()
     {
         $statistik = [
             'pengguna' => $this->rekap(fn () => $this->queryPenggunaAktif()),
             'buku'     => $this->rekap(fn () => $this->queryBuku()),
         ];
 
-        return view('admin.dashboard', compact('statistik'));
+        $tanggalAcuan = Carbon::now()->toDateString();
+
+        // 1. Ambil daftar pengguna asli dari tabel users
+        $punyaIsActive = Schema::hasColumn(self::TABEL_PENGGUNA, 'is_active');
+        $punyaStatus   = Schema::hasColumn(self::TABEL_PENGGUNA, 'status');
+
+        $logPengguna = DB::table(self::TABEL_PENGGUNA)
+            ->orderByDesc(self::KOLOM_TANGGAL)
+            ->get()
+            ->map(function ($u) use ($punyaIsActive, $punyaStatus) {
+                if ($punyaStatus && !empty($u->status)) {
+                    $status = strtolower($u->status);
+                } elseif ($punyaIsActive) {
+                    $status = ((int) ($u->is_active ?? 1) === 1) ? 'aktif' : 'nonaktif';
+                } else {
+                    $status = 'aktif';
+                }
+
+                $daftar = !empty($u->created_at)
+                    ? Carbon::parse($u->created_at)->format('Y-m-d')
+                    : Carbon::now()->format('Y-m-d');
+
+                $login = !empty($u->updated_at)
+                    ? Carbon::parse($u->updated_at)->format('Y-m-d H:i')
+                    : $daftar . ' 00:00';
+
+                return [
+                    'nama'     => $u->name ?? 'Pengguna',
+                    'username' => Str::before($u->email ?? 'user', '@'),
+                    'daftar'   => $daftar,
+                    'login'    => $login,
+                    'status'   => $status,
+                ];
+            })
+            ->values()
+            ->all();
+
+        // 2. Ambil daftar buku asli dari tabel buku/books
+        $tabelBuku = Schema::hasTable('books') ? 'books' : 'buku';
+        $logBuku = DB::table($tabelBuku)
+            ->get()
+            ->map(function ($b) use ($tanggalAcuan) {
+                $tanggal = !empty($b->created_at)
+                    ? Carbon::parse($b->created_at)->format('Y-m-d')
+                    : $tanggalAcuan;
+
+                return [
+                    'judul'   => $b->judul ?? $b->title ?? 'Tanpa Judul',
+                    'penulis' => $b->penulis ?? $b->author ?? '-',
+                    'genre'   => $b->genre ?? $b->kategori ?? 'Umum',
+                    'pengaju' => $b->pengaju ?? 'admin',
+                    'tanggal' => $tanggal,
+                    'status'  => strtolower($b->status ?? 'disetujui'),
+                ];
+            })
+            ->values()
+            ->all();
+
+        // 3. Hitung distribusi 4 genre terpopuler dari tabel buku/books
+        $kolomGenre = collect(['genre', 'kategori', 'category'])
+            ->first(fn ($col) => Schema::hasColumn($tabelBuku, $col));
+
+        $totalSemuaBuku = DB::table($tabelBuku)->count();
+        $warnaGenre     = ['#111111', '#555555', '#999999', '#cccccc'];
+
+        if ($kolomGenre && $totalSemuaBuku > 0) {
+            $topGenres = DB::table($tabelBuku)
+                ->select($kolomGenre . ' as nama_genre', DB::raw('COUNT(*) as total'))
+                ->whereNotNull($kolomGenre)
+                ->where($kolomGenre, '!=', '')
+                ->groupBy($kolomGenre)
+                ->orderByDesc('total')
+                ->limit(4)
+                ->get();
+
+            $genres = $topGenres->values()->map(function ($item, $index) use ($totalSemuaBuku, $warnaGenre) {
+                return [
+                    'name'  => $item->nama_genre,
+                    'count' => number_format($item->total, 0, ',', '.'),
+                    'pct'   => (int) round(($item->total / $totalSemuaBuku) * 100),
+                    'color' => $warnaGenre[$index] ?? '#cccccc',
+                ];
+            })->all();
+        } else {
+            $genres = [];
+        }
+
+        return view('admin.dashboard', compact(
+            'statistik',
+            'tanggalAcuan',
+            'logPengguna',
+            'logBuku',
+            'genres'
+        ));
+
     }
 
     /**
@@ -99,23 +190,30 @@ class AdminDashboardController extends Controller
     /**
      * Hitung total data sampai akhir tiap titik.
      */
-    private function hitung(callable $query, array $titik, Carbon $sekarang): array
-    {
-        $labels = [];
-        $data   = [];
+   private function hitung(callable $query, array $titik, Carbon $sekarang): array
+{
+    $labels = [];
+    $data   = [];
 
-        foreach ($titik as $t) {
-            $labels[] = $t['label'];
+    $tabel = $query()->from;
+    $punyaKolomTanggal = Schema::hasColumn($tabel, self::KOLOM_TANGGAL);
 
-            if ($t['mulai']->gt($sekarang)) {
-                $data[] = null; // belum terjadi
-                continue;
-            }
+    foreach ($titik as $t) {
+        $labels[] = $t['label'];
 
-            $batas  = $t['akhir']->gt($sekarang) ? $sekarang : $t['akhir'];
-            $data[] = $query()->where(self::KOLOM_TANGGAL, '<=', $batas)->count();
+        if ($t['mulai']->gt($sekarang)) {
+            $data[] = null; // belum terjadi
+            continue;
         }
 
-        return compact('labels', 'data');
+        if ($punyaKolomTanggal) {
+            $batas  = $t['akhir']->gt($sekarang) ? $sekarang : $t['akhir'];
+            $data[] = $query()->where(self::KOLOM_TANGGAL, '<=', $batas)->count();
+        } else {
+            $data[] = $query()->count();
+        }
     }
+
+    return compact('labels', 'data');
+}
 }

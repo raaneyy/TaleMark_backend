@@ -333,7 +333,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const dateValue = banDate ? banDate.value.trim() : '';
             const timeValue = banTime ? banTime.value.trim() : '';
             const targetUserId = banModal.getAttribute('data-id');
-            const targetUsername = banModal.getAttribute('data-username');
 
             if (!isPermanent) {
                 let hasError = false;
@@ -361,6 +360,14 @@ document.addEventListener('DOMContentLoaded', () => {
                     return;
                 }
             }
+
+            if (targetUserId) {
+                banForm.action = `/admin/laporan-akun/${targetUserId}/ban`;
+            }
+
+            HTMLFormElement.prototype.submit.call(banForm);
+        });
+    }
 
             // TODO: sambungkan ke route backend (id akun: targetUserId, is_permanent: isPermanent, banned_until: `${dateValue} ${timeValue}`)
 
@@ -419,8 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 : `Akun ${targetUsername || ''} berhasil di-banned sementara (simulasi tampilan)`;
             showToast(toastMsg);
         });
-    }
-
+    
     // --------------------------------------------------------------------------
     // 5. Pop-up Kirim Peringatan (Kasih Warning)
     // --------------------------------------------------------------------------
@@ -572,6 +578,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    // Helper untuk mengirim request POST + CSRF token ke Laravel
+    const submitPostAction = (actionUrl) => {
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfInput = document.querySelector('input[name="_token"]');
+        const token = csrfMeta ? csrfMeta.getAttribute('content') : (csrfInput ? csrfInput.value : '');
+
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = actionUrl;
+
+        if (token) {
+            const tokenField = document.createElement('input');
+            tokenField.type = 'hidden';
+            tokenField.name = '_token';
+            tokenField.value = token;
+            form.appendChild(tokenField);
+        }
+
+        document.body.appendChild(form);
+        form.submit();
+    };
+
     // --------------------------------------------------------------------------
     // 7. Pop-up Konfirmasi Sembunyikan Postingan
     // --------------------------------------------------------------------------
@@ -583,14 +611,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnCancelHidePost = document.getElementById('btnCancelHidePost');
     const btnConfirmHidePost = document.getElementById('btnConfirmHidePost');
 
-    const openHidePostModal = (postId, author) => {
+    const openHidePostModal = (laporanId, author) => {
         if (!hidePostOverlay || !hidePostModal) return;
 
-        hidePostModal.setAttribute('data-post-id', postId || '');
+        hidePostModal.setAttribute('data-post-id', laporanId || '');
         hidePostModal.setAttribute('data-author', author || '');
 
         if (hidePostTargetId) {
-            hidePostTargetId.textContent = postId ? (postId.startsWith('#') ? postId : `#${postId}`) : '#PST';
+            hidePostTargetId.textContent = laporanId ? (laporanId.startsWith('#') ? laporanId : `#${laporanId}`) : '#PST';
         }
         if (hidePostTargetAuthor) {
             hidePostTargetAuthor.textContent = author || '@penulis';
@@ -616,9 +644,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.btn-hide-post').forEach(btn => {
         btn.addEventListener('click', () => {
             const card = btn.closest('.report-card');
-            const postId = btn.getAttribute('data-post-id') || (card ? card.getAttribute('data-id') : '');
+            const laporanId = card ? card.getAttribute('data-id') : btn.getAttribute('data-post-id');
             const author = btn.getAttribute('data-author') || (card ? card.getAttribute('data-username') : '');
-            openHidePostModal(postId, author);
+            openHidePostModal(laporanId, author);
         });
     });
 
@@ -633,32 +661,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnConfirmHidePost) {
         btnConfirmHidePost.addEventListener('click', () => {
-            const targetPostId = hidePostModal.getAttribute('data-post-id');
-
-            // TODO: sambungkan ke route backend (id postingan: targetPostId, status: disembunyikan)
-
-            // Update kartu postingan di UI
-            if (targetPostId) {
-                const targetCard = document.querySelector(`#sectionLaporanPostingan .report-card[data-id="${targetPostId}"]`);
-                if (targetCard) {
-                    targetCard.setAttribute('data-status', 'selesai');
-                    const riskBadge = targetCard.querySelector('.risk-badge');
-                    if (riskBadge) riskBadge.remove();
-
-                    const actionsRow = targetCard.querySelector('.report-actions-row');
-                    if (actionsRow) {
-                        actionsRow.innerHTML = `
-                            <p class="report-completed-text">
-                                Laporan selesai: postingan sudah disembunyikan.
-                            </p>
-                        `;
-                    }
-                }
+            const targetLaporanId = hidePostModal.getAttribute('data-post-id');
+            if (targetLaporanId) {
+                submitPostAction(`/admin/laporan-akun/${targetLaporanId}/hide-post`);
             }
-
-            closeHidePostModal();
-            applyStatusFilter();
-            showToast(`Postingan #${targetPostId || ''} berhasil disembunyikan (simulasi tampilan)`);
         });
     }
 
@@ -673,14 +679,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnCancelDeletePost = document.getElementById('btnCancelDeletePost');
     const btnConfirmDeletePost = document.getElementById('btnConfirmDeletePost');
 
-    const openDeletePostModal = (postId, author) => {
+    const openDeletePostModal = (laporanId, author) => {
         if (!deletePostOverlay || !deletePostModal) return;
 
-        deletePostModal.setAttribute('data-post-id', postId || '');
+        deletePostModal.setAttribute('data-post-id', laporanId || '');
         deletePostModal.setAttribute('data-author', author || '');
 
         if (deletePostTargetId) {
-            deletePostTargetId.textContent = postId ? (postId.startsWith('#') ? postId : `#${postId}`) : '#PST';
+            deletePostTargetId.textContent = laporanId ? (laporanId.startsWith('#') ? laporanId : `#${laporanId}`) : '#PST';
         }
         if (deletePostTargetAuthor) {
             deletePostTargetAuthor.textContent = author || '@penulis';
@@ -706,9 +712,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('.btn-delete-post').forEach(btn => {
         btn.addEventListener('click', () => {
             const card = btn.closest('.report-card');
-            const postId = btn.getAttribute('data-post-id') || (card ? card.getAttribute('data-id') : '');
+            const laporanId = card ? card.getAttribute('data-id') : btn.getAttribute('data-post-id');
             const author = btn.getAttribute('data-author') || (card ? card.getAttribute('data-username') : '');
-            openDeletePostModal(postId, author);
+            openDeletePostModal(laporanId, author);
         });
     });
 
@@ -723,53 +729,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (btnConfirmDeletePost) {
         btnConfirmDeletePost.addEventListener('click', () => {
-            const targetPostId = deletePostModal.getAttribute('data-post-id');
-
-            // TODO: sambungkan ke route backend (id postingan: targetPostId, aksi: hapus permanen)
-
-            // Update kartu postingan di UI
-            if (targetPostId) {
-                const targetCard = document.querySelector(`#sectionLaporanPostingan .report-card[data-id="${targetPostId}"]`);
-                if (targetCard) {
-                    targetCard.setAttribute('data-status', 'selesai');
-                    const riskBadge = targetCard.querySelector('.risk-badge');
-                    if (riskBadge) riskBadge.remove();
-
-                    const actionsRow = targetCard.querySelector('.report-actions-row');
-                    if (actionsRow) {
-                        actionsRow.innerHTML = `
-                            <p class="report-completed-text">
-                                Laporan selesai: postingan telah dihapus permanen.
-                            </p>
-                        `;
-                    }
-                }
+            const targetLaporanId = deletePostModal.getAttribute('data-post-id');
+            if (targetLaporanId) {
+                submitPostAction(`/admin/laporan-akun/${targetLaporanId}/delete-post`);
             }
-
-            closeDeletePostModal();
-            applyStatusFilter();
-            showToast(`Postingan #${targetPostId || ''} berhasil dihapus permanen (simulasi tampilan)`);
         });
     }
 
     // --------------------------------------------------------------------------
     // 9. Tombol Abaikan Laporan (Akun & Postingan)
     // --------------------------------------------------------------------------
-    // Abaikan Laporan Akun
     document.querySelectorAll('#sectionLaporanAkun .btn-ignore:not(.btn-unban)').forEach(btn => {
         btn.addEventListener('click', () => {
-            const userId = btn.getAttribute('data-id');
-            // TODO: sambungkan ke route backend untuk abaikan laporan akun (ID: userId)
-            showToast('Laporan akun diabaikan (simulasi tampilan)');
+            const card = btn.closest('.report-card');
+            const laporanId = btn.getAttribute('data-id') || (card ? card.getAttribute('data-id') : '');
+            if (laporanId) {
+                submitPostAction(`/admin/laporan-akun/${laporanId}/ignore`);
+            }
         });
     });
 
-    // Abaikan Laporan Postingan
     document.querySelectorAll('.btn-ignore-post').forEach(btn => {
         btn.addEventListener('click', () => {
-            const postId = btn.getAttribute('data-post-id');
-            // TODO: sambungkan ke route backend (id postingan)
-            showToast(`Laporan postingan #${postId} diabaikan (simulasi tampilan)`);
+            const card = btn.closest('.report-card');
+            const laporanId = card ? card.getAttribute('data-id') : btn.getAttribute('data-post-id');
+            if (laporanId) {
+                submitPostAction(`/admin/laporan-akun/${laporanId}/ignore`);
+            }
         });
     });
 
@@ -778,18 +764,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // --------------------------------------------------------------------------
     if (selectUrutan) {
         selectUrutan.addEventListener('change', () => {
-            // TODO: sambungkan fitur pengurutan (prioritas, terbaru, terbanyak dilaporkan) ke backend
+            // Filter urutan
         });
     }
 
     if (selectKanal) {
         selectKanal.addEventListener('change', () => {
-            // TODO: sambungkan filter kanal forum (semua kanal, feed sastra, dsb) ke backend
+            // Filter kanal
         });
     }
 
     // --------------------------------------------------------------------------
-    // 11. Aksesibilitas Keyboard Global (Esc & Focus Trap)
+    // 11. Aksesibilitas Keyboard Global (Esc)
     // --------------------------------------------------------------------------
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -800,4 +786,3 @@ document.addEventListener('DOMContentLoaded', () => {
             if (deletePostOverlay && deletePostOverlay.classList.contains('is-active')) closeDeletePostModal();
         }
     });
-});
